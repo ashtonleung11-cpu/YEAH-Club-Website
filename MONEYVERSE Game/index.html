@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A 12-month RPG about running businesses, saving, investing, and handling unexpected expenses.">
+    <meta name="theme-color" content="#f6f4eb">
+    <title>MONEYVERSE</title>
+    <link rel="stylesheet" href="game.css">
+    <script defer src="engine.js"></script>
+    <script defer src="town.js"></script>
+    <script defer src="market-chart.js"></script>
+    <script defer src="game.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#app">Skip to game</a>
+    <header class="topbar">
+      <div class="frame topbar-inner">
+        <button type="button" class="wordmark" id="home" aria-label="MONEYVERSE home"><span aria-hidden="true" class="mark"><i></i><i></i><i></i></span>MONEYVERSE</button>
+        <nav aria-label="Game information">
+          <button type="button" class="plain" id="how-to">How to play</button>
+          <button type="button" class="plain" id="about">About</button>
+        </nav>
+      </div>
+    </header>
+    <main class="frame" id="app" tabindex="-1"></main>
+    <footer class="frame footer"><span>MONEYVERSE</span><span>Fictional businesses and simulated prices</span></footer>
+    <dialog id="pause-dialog" aria-labelledby="pause-title" aria-describedby="pause-status">
+      <div class="dialog-head"><h2 id="pause-title">Game paused</h2><p class="service-status" id="pause-status"><strong id="pause-time"></strong> left this month</p></div>
+      <div class="dialog-body pause-actions">
+        <button type="button" class="button primary" data-action="resume" autofocus>Resume game</button>
+        <button type="button" class="button subtle" data-action="restart">Restart game</button>
+        <button type="button" class="button subtle" data-action="home">Save and return to title</button>
+      </div>
+    </dialog>
+    <dialog id="service" aria-labelledby="service-title"></dialog>
+    <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+    <dialog id="incident" aria-labelledby="incident-title"></dialog>
+    <noscript><p class="frame">Turn on JavaScript to play MONEYVERSE.</p></noscript>
+  </body>
+</html>

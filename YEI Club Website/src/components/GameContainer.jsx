@@ -1,0 +1,22 @@
+import { ArrowUpRight, Gamepad2, Monitor } from 'lucide-react';
+import TownIllustration from './TownIllustration';
+
+const gameUrl = import.meta.env.BASE_URL + 'moneyverse/index.html';
+
+export default function GameContainer() {
+  return <section className="game-container" aria-label="Play MONEYVERSE">
+    <div className="game-stage">
+      <div className="game-art" aria-hidden="true"><TownIllustration showLabels={false} /></div>
+      <div className="game-placeholder">
+        <span className="placeholder-icon"><Gamepad2 size={28} aria-hidden="true" /></span>
+        <h2>Manage a year in MONEYVERSE</h2>
+        <p>Explore the town and see how your money choices play out.</p>
+        <a href={gameUrl} className="button" target="_blank" rel="noopener">
+          Play MONEYVERSE<ArrowUpRight size={19} aria-hidden="true" />
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      </div>
+    </div>
+    <div className="game-toolbar"><span><Monitor size={15} aria-hidden="true" /> Keyboard and touch controls</span></div>
+  </section>;
+}

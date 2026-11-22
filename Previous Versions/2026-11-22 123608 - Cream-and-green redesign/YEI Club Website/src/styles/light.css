@@ -1,0 +1,279 @@
+/* Page layouts */
+.eyebrow {
+  color: var(--clay);
+  font-weight: 650;
+  font-size: .84rem;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  line-height: 1.3;
+  margin-bottom: .85rem;
+}
+
+.page { width: min(calc(100% - var(--gutter) * 2), var(--page-width)); }
+
+.page-intro { padding-block: clamp(1.65rem, 4vw, 3.5rem) clamp(1.75rem, 4vw, 3.1rem); }
+.page-intro .intro-description {
+  max-width: 57ch;
+  margin-top: 1.05rem;
+  font-size: clamp(1.125rem, 2.2vw, 1.38rem);
+}
+
+.section {
+  border-top: 1px solid var(--rule);
+  padding-block: clamp(1.45rem, 3.2vw, 2.75rem);
+}
+
+.two-column {
+  display: grid;
+  grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr);
+  align-items: start;
+  gap: clamp(1.1rem, 5vw, 5rem);
+}
+
+.reading-copy { max-width: 63ch; }
+.reading-copy > * + * { margin-top: .9rem; }
+.reading-copy .text-link { margin-top: .55rem; }
+
+.reading-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.reading-list > li + li {
+  border-top: 1px solid var(--rule);
+  padding-top: 1.05rem;
+  margin-top: 1.05rem;
+}
+
+.reading-list p { margin-top: .35rem; }
+.reading-list + .text-link { margin-top: .8rem; }
+
+.colored-panel {
+  padding: clamp(1.3rem, 4vw, 2.6rem);
+  background: var(--sage);
+}
+
+.colored-panel h2 + p { margin-top: .55rem; }
+.colored-panel .text-link { margin-top: .45rem; }
+
+/* Homepage */
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, .97fr) minmax(0, 1.03fr);
+  gap: clamp(2rem, 5vw, 4.25rem);
+  align-items: center;
+  padding-block: clamp(2.5rem, 6.15vw, 5.5rem) clamp(2.5rem, 5.4vw, 4.5rem);
+}
+
+.home-intro h1 {
+  font-size: clamp(2.875rem, 5.15vw, 4.3rem);
+  line-height: 1.04;
+}
+
+.home-intro h1 em { color: var(--green); font-weight: 450; }
+.hero-description { max-width: 39ch; margin-top: 1.35rem; font-size: clamp(1.125rem, 1.5vw, 1.25rem); }
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.study-photo img {
+  width: 100%;
+  aspect-ratio: 1.32;
+  object-fit: cover;
+  object-position: 42% center;
+}
+
+figcaption {
+  color: var(--quiet);
+  font-size: .85rem;
+  font-weight: 500;
+  line-height: 1.3;
+  padding-top: .52rem;
+}
+
+.study-photo figcaption { text-align: right; }
+.study-photo figcaption a { color: inherit; }
+
+.home-directory {
+  display: grid;
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  gap: clamp(1.25rem, 5vw, 5rem);
+  border-top: 1px solid var(--rule);
+}
+
+.home-directory-intro { padding-block: 1.75rem; }
+.home-directory-intro p { margin-top: .55rem; }
+
+.directory-list, .download-list { padding: 0; margin: 0; list-style: none; }
+.directory-list > li { border-bottom: 1px solid var(--rule); }
+
+.directory-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.2rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.directory-list strong {
+  display: block;
+  font: 550 clamp(1.375rem, 2.4vw, 1.75rem) / 1.18 var(--serif);
+  letter-spacing: -.025em;
+}
+
+.directory-description {
+  display: block;
+  margin-top: .28rem;
+  color: var(--body);
+  font-size: 1.05rem;
+}
+
+.directory-list svg { flex-shrink: 0; color: var(--clay); }
+.directory-list a:hover strong { text-decoration: underline; color: var(--clay); }
+.resources-list { margin-bottom: 1.8rem; }
+.resources-list > li:first-child { border-top: 1px solid var(--rule); }
+.topic-label { color: var(--quiet); font-size: .95rem; }
+
+/* Activities and resources */
+.meeting-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  gap: 1.5rem 2.65rem;
+  margin-bottom: 2.25rem;
+  scroll-margin-top: calc(var(--header-height) + .85rem);
+}
+
+.meeting-status { border-left: 1px solid var(--rule); padding-left: 1.5rem; }
+.meeting-status strong { color: var(--ink); font-weight: 650; }
+.meeting-status p { margin-top: .25rem; }
+
+.discussion-note {
+  background: var(--clay-light);
+  margin-block: .4rem 2.7rem;
+  padding: clamp(1.45rem, 4vw, 2.65rem);
+}
+
+.discussion-note h2 { max-width: 26ch; }
+.discussion-note h2 + p { max-width: 54ch; margin: .65rem 0 .35rem; }
+
+.download-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  padding-block: 1rem;
+}
+
+.download-list > li + li { border-top: 1px solid var(--rule); }
+.download-list h2 { font-size: 1.55rem; overflow-wrap: anywhere; }
+.download-list span { color: var(--quiet); font-size: .96rem; }
+
+/* MONEYVERSE launch, project, and guide */
+.game-launch {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: clamp(1.45rem, 4vw, 3rem);
+  align-items: center;
+  margin-bottom: 2.5rem;
+  padding: clamp(1.25rem, 4vw, 2.7rem);
+  background: var(--sage);
+}
+
+.game-launch-copy p { margin: .65rem 0 1rem; max-width: 34ch; }
+.launch-note { display: block; margin-top: .45rem; color: var(--quiet); font-size: .92rem; }
+.town-preview img { width: 100%; border: 1px solid #a5ab96; }
+.town-preview, .project-art { margin: 0; }
+
+.project-story, .play-details, .strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.25rem, 5vw, 4rem);
+  align-items: start;
+}
+
+.project-art { padding: .9rem; background: var(--sage); }
+.project-art svg { display: block; width: 100%; height: auto; }
+.asset-credit { font-size: .97rem; color: var(--quiet); }
+
+.controls-list { max-width: 32rem; }
+h2 + .controls-list { margin-top: 1rem; }
+
+.controls-list > div {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: .8rem;
+  align-items: center;
+  min-height: 4.1rem;
+  padding-block: .68rem;
+}
+
+.controls-list > div + div { border-top: 1px solid var(--rule); }
+.controls-list p { line-height: 1.35; }
+.controls-list strong { color: var(--ink); font-weight: 650; }
+.controls-list p span { display: block; font-size: 1.02rem; }
+
+.controls-list kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.55rem;
+  height: 1.55rem;
+  border: 1px solid #a9ad9b;
+  border-bottom-width: 2px;
+  border-radius: .18rem;
+  background: var(--white-paper);
+  color: var(--ink);
+  font: 650 .85rem / 1 var(--sans);
+}
+
+.key-group { display: grid; justify-items: center; gap: .17rem; }
+.key-group > span { display: flex; gap: .17rem; }
+.key-single { justify-self: center; padding-inline: .32rem; }
+
+.guide-steps { list-style: decimal; padding-left: 1.6rem; }
+.guide-steps li::marker { color: var(--clay); font-weight: 650; }
+.guide-steps li { padding-left: .25rem; }
+.strategy-grid { margin-top: 1.35rem; }
+
+.asset-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .22rem 1rem;
+  border-bottom: 1px solid var(--rule);
+  padding-block: .62rem;
+}
+
+.asset-list > div:first-child { border-top: 1px solid var(--rule); }
+.asset-list small { display: block; color: var(--quiet); font-size: .93rem; }
+.asset-list dd { font-weight: 650; }
+.networth-formula { padding: .75rem 1rem; background: var(--sage); }
+.guide-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+
+@media (max-width: 54rem) {
+  .home-hero { grid-template-columns: 1fr; gap: 1.6rem; }
+  .home-intro h1 { font-size: clamp(2.65rem, 8vw, 4.2rem); }
+  .study-photo img { aspect-ratio: 1.55; }
+}
+
+@media (max-width: 42rem) {
+  .home-hero { padding-top: 2.3rem; }
+  .home-intro h1 { font-size: clamp(2.25rem, 10vw, 3.6rem); }
+  .home-directory, .two-column, .meeting-panel, .game-launch, .project-story, .play-details, .strategy-grid {
+    grid-template-columns: 1fr;
+  }
+  .home-directory { gap: 0; }
+  .home-directory-intro { padding-block: 1.35rem .55rem; }
+  .meeting-status { border-left: none; border-top: 1px solid var(--rule); padding: .9rem 0 0; }
+  .reading-list h3 { font-size: 1.45rem; }
+  .guide-steps { padding-left: 1.4rem; }
+  .page-intro h1 { font-size: clamp(2.35rem, 10vw, 4rem); overflow-wrap: anywhere; }
+}
