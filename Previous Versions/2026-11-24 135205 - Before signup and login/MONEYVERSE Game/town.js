@@ -1,0 +1,485 @@
+/* Coordinates describe the same town for drawing, collision, and interaction. */
+const MoneyverseTown = (() => {
+  const width = 1440;
+  const height = 720;
+  const spawn = { x: 362, y: 400 };
+  const radius = 10;
+  const range = 47;
+  const speed = 178;
+  const buildings = [
+    { id: 'business', name: 'Business District', person: 'Business Owner', x: 62, y: 61, w: 180, h: 110, roof: '#a75e41', wall: '#ffe6bd', outfit: '#a04c37', skin: '#e8ad76' },
+    { id: 'bank', name: 'Bank', person: 'Banker', x: 310, y: 61, w: 180, h: 110, roof: '#626998', wall: '#e9e3f8', outfit: '#544e8b', skin: '#b87c55' },
+    { id: 'exchange', name: 'Stock Exchange', person: 'Investment Advisor', x: 558, y: 61, w: 180, h: 110, roof: '#2b7778', wall: '#c9efdf', outfit: '#226c65', skin: '#f2c49b' },
+    { id: 'market', name: 'Market Hall', person: 'Market Manager', x: 916, y: 61, w: 180, h: 110, roof: '#b16b36', wall: '#ffe9ad', outfit: '#83512b', skin: '#b58462' },
+    { id: 'newsroom', name: 'Newsroom', person: 'Editor', x: 1192, y: 61, w: 180, h: 110, roof: '#546b88', wall: '#e1edf6', outfit: '#435977', skin: '#d99d73' },
+    { id: 'library', name: 'Community Library', person: 'Librarian', x: 866, y: 370, w: 184, h: 110, roof: '#687649', wall: '#f0e9c7', outfit: '#6d4e75', skin: '#ab6f4e' },
+  ].map(site => ({ ...site, doorX: site.x + site.w / 2, doorY: site.y + site.h + 6, npcY: site.y + site.h + 51 }));
+  const center = { id: 'town', name: 'Town Center', x: 400, y: 360 };
+  const trees = [
+    [30, 70], [275, 89], [526, 99], [773, 72], [104, 380], [163, 415], [251, 369], [549, 372], [635, 414], [724, 376],
+    [830, 118], [881, 204], [1146, 109], [1412, 112], [1409, 214], [775, 496],
+    [184, 497], [246, 555], [110, 594], [45, 673], [318, 680], [496, 506], [579, 674],
+    [817, 674], [1082, 673], [1264, 667], [1404, 652], [1171, 373], [1344, 365], [1400, 462],
+  ];
+  const pool = { x: 1122, y: 400, w: 250, h: 124 };
+  const coffeeStand = { id: 'coffee', name: 'Coffee Stand', x: 1047, y: 535 };
+  const coffeeCounter = { x: coffeeStand.x - 24, y: coffeeStand.y - 27, w: 48, h: 19 };
+  const paydayCounter = { id: 'payday', name: 'Payday Counter', x: 817, y: 225 };
+  const paydayBooth = { x: paydayCounter.x - 45, y: paydayCounter.y - 61, w: 90, h: 54 };
+  const wayfinding = [
+    { x: 700, y: 322, text: 'Market Row →' },
+    { x: 1042, y: 340, text: '↓ Library & Pond Park' },
+    { x: 1190, y: 548, text: 'Pool ↑' },
+    { x: 676, y: 570, text: '← Town Center' },
+  ];
+  const secrets = [
+    { id: 'acorn-ledger', secret: true, x: 133, y: 403, color: '#956c42', title: 'The Acorn Ledger', text: 'A squirrel’s ledger lists one acorn in, one acorn out, and a note: “Diversify into walnuts.”' },
+    { id: 'money-tree', secret: true, x: 521, y: 127, color: '#4e7744', title: 'The Money Tree', text: 'A tiny plaque reads: “First official money tree.” It appears to grow leaves exactly like the other trees.' },
+    { id: 'extra-month', secret: true, x: 765, y: 424, color: '#b49970', title: 'The Extra Month', text: 'You find a receipt dated Month 13. Someone penciled “one more round?” on the back.' },
+    { id: 'duck-bond', secret: true, x: 1320, y: 547, color: '#597890', title: 'The Duck Bond', text: 'Someone issued a bond that pays in breadcrumbs. The ducks are asking for a better yield.' },
+    { id: 'buried-budget', secret: true, x: 735, y: 656, color: '#9a6648', title: 'The Buried Budget', text: 'A time capsule holds a budget with three lines: snacks, more snacks, and emergency snacks.' },
+  ];
+  const targets = [center, coffeeStand, paydayCounter, ...buildings.map(site => ({ id: site.id, name: site.person, x: site.doorX, y: site.npcY, doorY: site.doorY })), ...secrets];
+  const solids = [
+    coffeeCounter,
+    paydayBooth,
+    ...buildings,
+    ...buildings.map(({ doorX: x, npcY: y }) => ({ x: x - 11, y: y - 11, w: 22, h: 16 })),
+    ...trees.map(([x, y]) => ({ x: x - 17, y: y - 14, w: 34, h: 20 })),
+    { x: center.x - 26, y: center.y - 14, w: 52, h: 15 },
+  ];
+  const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const movement = { w: 'up', a: 'left', s: 'down', d: 'right', arrowup: 'up', arrowleft: 'left', arrowdown: 'down', arrowright: 'right' };
+
+  function inPool({ x, y }) {
+    return x >= pool.x && x < pool.x + pool.w && y >= pool.y && y < pool.y + pool.h;
+  }
+
+  function touches(x, y, rect) {
+    const nearestX = Math.max(rect.x, Math.min(x, rect.x + rect.w));
+    const nearestY = Math.max(rect.y, Math.min(y, rect.y + rect.h));
+    return (x - nearestX) ** 2 + (y - nearestY) ** 2 < radius ** 2;
+  }
+
+  function walkable(x, y) {
+    if (x < radius || x > width - radius || y < radius || y > height - radius) return false;
+    return !solids.some(rect => touches(x, y, rect));
+  }
+
+  function positionOrSpawn(position) {
+    if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return { ...spawn };
+    const { x, y } = position;
+    if (walkable(x, y)) return { x, y };
+    // Move older saves that land inside a newer storefront to its entrance.
+    if (touches(x, y, coffeeCounter)) return { x: coffeeStand.x, y: coffeeStand.y + 8 };
+    if (touches(x, y, paydayBooth)) return { x: paydayCounter.x, y: paydayCounter.y + 8 };
+    return { ...spawn };
+  }
+
+  function move(position, dx, dy, distance) {
+    const length = Math.hypot(dx, dy);
+    if (!length || distance <= 0) return position;
+    const steps = Math.ceil(distance / (radius / 2));
+    const stepX = dx * distance / (length * steps);
+    const stepY = dy * distance / (length * steps);
+    let { x, y } = position;
+    for (let step = 0; step < steps; step++) {
+      if (walkable(x + stepX, y)) x += stepX;
+      if (walkable(x, y + stepY)) y += stepY;
+    }
+    return { x, y };
+  }
+
+  function nearby({ x, y }) {
+    let nearest = null;
+    let best = range;
+    for (const target of targets) {
+      const byNpc = Math.hypot(x - target.x, y - target.y);
+      // Doors are also service entrances when approached from outside, in front.
+      const byDoor = target.doorY && y >= target.doorY ? Math.hypot(x - target.x, y - target.doorY) : Infinity;
+      const distance = Math.min(byNpc, byDoor);
+      if (distance < best && (!target.secret || distance < 23)) {
+        best = distance;
+        nearest = target;
+      }
+    }
+    return nearest;
+  }
+
+  function districtAt({ x, y }) {
+    if (x < 800) return y < 460 ? 'Downtown' : 'South Walk';
+    if (y < 350) return 'Market Row';
+    return x < 1100 ? 'Library Walk' : 'Pond Park';
+  }
+
+  function draw(ctx, terrain, view, player, facing, stride, target) {
+    const box = (color, x, y, w, h) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x), Math.round(y), w, h);
+    };
+    const label = (text, x, y, color, size = 14) => {
+      ctx.fillStyle = color;
+      ctx.font = `700 ${size}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(text, x, y);
+    };
+    const shadow = (x, y, w, h) => {
+      ctx.beginPath();
+      ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#28442d32';
+      ctx.fill();
+    };
+
+    ctx.save();
+    ctx.translate(-view.x, -view.y);
+    ctx.drawImage(terrain, 0, 0);
+
+    function house(site) {
+      const { x, y, w, h, roof, wall, doorX } = site;
+      box('#28442d32', x + 5, y + h - 6, w, 15);
+      box(wall, x + 6, y + 44, w - 12, h - 44);
+      box('#00000014', x + 6, y + 48, w - 12, 8);
+      box(roof, x + 8, y, w - 16, 43);
+      box(roof, x - 3, y + 7, w + 6, 42);
+      box('#00000019', x - 3, y + 42, w + 6, 7);
+      box('#ffffff27', x + 13, y + 8, w - 26, 3);
+      box('#fff8e9', x + 16, y + 59, w - 32, 22);
+      label(site.name, doorX, y + 75, '#213729', 13);
+      for (const side of [-1, 1]) {
+        box('#43655c', doorX + side * 45 - 11, y + 89, 22, 14);
+        box('#c9e4da', doorX + side * 45 - 9, y + 91, 18, 10);
+        box('#43655c', doorX + side * 45, y + 89, 2, 14);
+      }
+      box('#3a4841', doorX - 10, y + 87, 20, 23);
+      box('#e7cf88', doorX + 4, y + 99, 2, 2);
+    }
+
+    function drawPaydayCounter() {
+      const { x, y, w, h } = paydayBooth;
+      const centerX = paydayCounter.x;
+      shadow(centerX, y + h, 46, 8);
+      box('#f1e5c9', x, y + 11, w, h - 11);
+      box('#5f6052', x + 3, y, w - 6, 15);
+      box('#b1a57d', x - 2, y + 10, w + 4, 5);
+      box(target?.id === paydayCounter.id ? '#173b2e' : '#fff8e9', x + 4, y + 18, w - 8, 16);
+      label(paydayCounter.name, centerX, y + 29, target?.id === paydayCounter.id ? '#fff8e9' : '#213729', 10);
+      box('#486157', centerX - 23, y + 37, 46, 12);
+      box('#b6d2c1', centerX - 20, y + 39, 40, 7);
+      box('#486157', centerX - 1, y + 37, 2, 12);
+      box('#765b3b', centerX - 25, y + 47, 50, 5);
+    }
+
+    function drawCoffeeStand() {
+      const { x, y } = coffeeStand;
+      shadow(x, y - 4, 27, 7);
+      box('#77523f', x - 24, y - 41, 3, 31);
+      box('#77523f', x + 21, y - 41, 3, 31);
+      box('#ab754f', x - 24, y - 23, 48, 15);
+      box('#5f3a2d', x - 26, y - 27, 52, 5);
+      box('#f6d58e', x - 26, y - 47, 52, 12);
+      for (const stripe of [-26, -10, 6, 22]) box('#bf7558', x + stripe, y - 47, stripe === 22 ? 4 : 8, 12);
+      box('#e9dac4', x + 9, y - 34, 5, 7);
+      box('#e9dac4', x + 14, y - 32, 2, 3);
+      if (target?.id === coffeeStand.id) {
+        box('#173b2e', x - 32, y - 65, 64, 14);
+        label('Coffee Stand', x, y - 55, '#fff8e9', 9);
+      }
+    }
+
+    function tree(x, y) {
+      shadow(x, y + 2, 20, 7);
+      box('#74543a', x - 4, y - 11, 8, 12);
+      box('#4e7744', x - 14, y - 38, 28, 29);
+      box('#4e7744', x - 19, y - 32, 38, 15);
+      box('#729652', x - 12, y - 36, 21, 12);
+      box('#9ab56a', x - 7, y - 34, 11, 4);
+    }
+
+    function person(x, y, outfit, skin, direction = 'down', step = 0, you = false) {
+      if (you && inPool({ x, y })) {
+        box('#c5e8df', x - 13, y - 4, 26, 2);
+        box('#aed9d1', x - 8 + step, y + 1, 16, 2);
+      } else {
+        shadow(x, y, 12, 5);
+        box('#293a31', x - 7, y - 5 + step, 5, 5);
+        box('#293a31', x + 2, y - 5 - step, 5, 5);
+      }
+      box('#234239', x - 10, y - 18, 20, 13);
+      box(outfit, x - 8, y - 18, 16, 12);
+      box(skin, x - 7, y - 31, 14, 13);
+      box(you ? '#2c4352' : '#564331', x - 8, y - 33, 16, direction === 'up' ? 12 : 5);
+      if (direction !== 'up') {
+        const offset = direction === 'left' ? -3 : direction === 'right' ? 3 : 0;
+        box('#263331', x - 4 + offset, y - 24, 2, 2);
+        box('#263331', x + 2 + offset, y - 24, 2, 2);
+      }
+      if (you) {
+        box('#204156', x - 15, y - 51, 30, 14);
+        label('YOU', x, y - 40, '#ffffff', 9);
+      }
+    }
+
+    const layer = [
+      ...buildings.map(site => ({ y: site.y + site.h, paint: () => house(site) })),
+      ...trees.map(([x, y]) => ({ y, paint: () => tree(x, y) })),
+      ...buildings.map(site => ({ y: site.npcY, paint: () => {
+        person(site.doorX, site.npcY, site.outfit, site.skin);
+        const active = target?.id === site.id;
+        const w = site.person.length * 6 + 15;
+        box(active ? '#173b2e' : '#fff8e9', site.doorX - w / 2, site.npcY - 51, w, 15);
+        label(site.person, site.doorX, site.npcY - 40, active ? '#ffffff' : '#213729', 10);
+      } })),
+      ...wayfinding.map(({ x, y, text }) => ({ y, paint: () => {
+        const w = text.length * 6 + 14;
+        box('#70583c', x - 2, y - 12, 4, 15);
+        box('#f3e5bf', x - w / 2, y - 29, w, 17);
+        label(text, x, y - 17, '#453922', 10);
+      } })),
+      { y: center.y, paint: () => {
+        box('#70583c', center.x - 18, center.y - 9, 5, 11);
+        box('#70583c', center.x + 13, center.y - 9, 5, 11);
+        box(target?.id === 'town' ? '#173b2e' : '#765b3b', center.x - 50, center.y - 28, 100, 22);
+        label(center.name, center.x, center.y - 13, '#fff8e9', 12);
+      } },
+      { y: coffeeCounter.y + coffeeCounter.h, paint: drawCoffeeStand },
+      { y: paydayBooth.y + paydayBooth.h, paint: drawPaydayCounter },
+      { y: player.y, paint: () => person(player.x, player.y, '#337eb6', '#f2bf91', facing, stride, true) },
+    ];
+    layer.sort((a, b) => a.y - b.y).forEach(item => item.paint());
+    ctx.restore();
+  }
+
+  function createTerrain() {
+    const terrain = document.createElement('canvas');
+    terrain.width = width;
+    terrain.height = height;
+    const ctx = terrain.getContext('2d');
+    const box = (color, x, y, w, h) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+    const path = (x, y, w, h) => {
+      box('#cdbd89', x, y, w, h);
+      box('#e9dbb3', x + 3, y + 3, w - 6, h - 6);
+    };
+
+    box('#cfdfa9', 0, 0, width, height);
+    box('#bfd5a0', 0, 463, width, height - 463);
+    box('#dce5ae', 794, 22, width - 794, 298);
+    box('#b5d1a2', 1094, 353, 318, 215);
+    box('#b9ce97', 0, 0, width, 22);
+    box('#abc695', 0, height - 16, width, 16);
+    for (let i = 0; i < 235; i++) {
+      const x = (i * 173 + 29) % width;
+      const y = (i * 281 + 41) % height;
+      box(i % 4 === 0 ? '#ecedb9' : '#bbd397', x, y, 6, 2);
+    }
+
+    path(0, 247, width, 73);
+    path(369, 415, 62, 191);
+    path(369, 568, width - 369, 57);
+    path(paydayCounter.x - 22, paydayBooth.y + paydayBooth.h, 44, 33);
+    path(803, 317, 54, 254);
+    path(1085, 317, 34, 254);
+    for (const site of buildings) {
+      const { doorX, y, h, id } = site;
+      const roadY = id === 'library' ? 571 : 251;
+      path(doorX - 27, y + h - 1, 54, roadY - y - h + 1);
+    }
+    path(303, 317, 194, 119);
+    box('#f1e6c6', 307, 320, 186, 112);
+    for (let x = 16; x < width; x += 52) box('#dfcea8', x, 279, 27, 3);
+    for (let x = 392; x < width; x += 70) box('#dfcea8', x, 596, 28, 2);
+
+    const { x, y, w, h } = pool;
+    box('#9ab78e', x - 6, y - 6, w + 12, h + 12);
+    box('#5b9b9d', x, y, w, h);
+    box('#79b2b0', x + 7, y + 7, w - 14, h - 14);
+    for (let i = 0; i < 7; i++) {
+      box('#a9d5c7', x + 23 + i * 29, y + 24 + (i * 17) % 66, 19, 2);
+    }
+    const poolSteps = x + w / 2 - 12;
+    for (let step = 0; step < 3; step++) {
+      box('#cce4d7', poolSteps, y + h - 17 + step * 6, 24, 3);
+    }
+    for (const [benchX, benchY] of [[1155, 549], [765, 639], [1387, 390]]) {
+      box('#795f3f', benchX - 14, benchY - 6, 28, 8);
+      box('#c09463', benchX - 14, benchY - 7, 28, 3);
+      box('#795f3f', benchX - 11, benchY + 2, 4, 4);
+      box('#795f3f', benchX + 7, benchY + 2, 4, 4);
+    }
+
+    for (const { x: secretX, y: secretY, color } of secrets) {
+      box(color, secretX - 4, secretY - 5, 8, 6);
+      box('#ede0b9', secretX - 2, secretY - 4, 4, 2);
+    }
+    return terrain;
+  }
+
+  function mount(stage, { position, active, speedMultiplier, onInteract, onPosition, onEnterPool }) {
+    const canvas = stage.querySelector('canvas');
+    const prompt = stage.querySelector('#town-prompt');
+    const district = stage.querySelector('#town-district');
+    const interactButton = stage.querySelector('[data-action="interact"]');
+    const touch = window.matchMedia('(pointer: coarse)');
+    const ctx = canvas.getContext('2d');
+    const terrain = createTerrain();
+    let viewWidth = canvas.width;
+    let viewHeight = canvas.height;
+    const controls = new AbortController();
+    const { signal } = controls;
+    const held = new Map();
+    let player = positionOrSpawn(position);
+    let checkpoint = player;
+    let target;
+    let facing = 'down';
+    let frame = 0;
+    let lastTime = 0;
+    let lastCheckpoint = 0;
+
+    function updateTarget(refreshPrompt = false) {
+      const next = nearby(player);
+      if (target === next && !refreshPrompt) return;
+      target = next;
+      interactButton.disabled = !target;
+      const action = touch.matches ? 'Tap Interact' : 'Press E';
+      prompt.textContent = !target ? 'Walk up to a person, a door, or the Town Center sign.'
+        : target.secret ? `Something catches your eye. ${action} to inspect.` : `${action} · ${target.name}`;
+    }
+
+    function savePosition() {
+      if (player.x === checkpoint.x && player.y === checkpoint.y) return;
+      checkpoint = player;
+      onPosition({ x: player.x, y: player.y });
+    }
+
+    function paint(now = 0) {
+      updateTarget();
+      const currentDistrict = districtAt(player);
+      if (district.textContent !== currentDistrict) district.textContent = currentDistrict;
+      const view = {
+        x: Math.round(Math.max(0, Math.min(width - viewWidth, player.x - viewWidth / 2))),
+        y: Math.round(Math.max(0, Math.min(height - viewHeight, player.y - viewHeight / 2))),
+      };
+      draw(ctx, terrain, view, player, facing, held.size ? Math.floor(now / 110) % 2 ? 2 : -2 : 0, target);
+    }
+
+    function resize() {
+      const { clientWidth, clientHeight } = canvas;
+      if (!clientWidth || !clientHeight) return;
+      const unitsPerPixel = Math.min(width / clientWidth, height / clientHeight, Math.max(1, 360 / clientWidth));
+      viewWidth = Math.round(clientWidth * unitsPerPixel);
+      viewHeight = Math.round(clientHeight * unitsPerPixel);
+      const scale = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(clientWidth * scale);
+      canvas.height = Math.round(clientHeight * scale);
+      ctx.setTransform(canvas.width / viewWidth, 0, 0, canvas.height / viewHeight, 0, 0);
+      paint();
+    }
+
+    function pause() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      held.clear();
+      savePosition();
+      paint();
+    }
+
+    function tick(now) {
+      frame = 0;
+      if (!held.size || !active()) {
+        pause();
+        return;
+      }
+      let dx = 0;
+      let dy = 0;
+      for (const direction of new Set(held.values())) {
+        dx += directions[direction][0];
+        dy += directions[direction][1];
+      }
+      const seconds = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0;
+      lastTime = now;
+      if (dx || dy) {
+        facing = dx < 0 ? 'left' : dx > 0 ? 'right' : dy < 0 ? 'up' : 'down';
+        const wasInPool = inPool(player);
+        player = move(player, dx, dy, seconds * speed * speedMultiplier());
+        if (!wasInPool && inPool(player) && onEnterPool(player)) {
+          checkpoint = player;
+          pause();
+          return;
+        }
+      }
+      paint(now);
+      if (now - lastCheckpoint >= 500) {
+        savePosition();
+        lastCheckpoint = now;
+      }
+      frame = requestAnimationFrame(tick);
+    }
+
+    function press(key, direction) {
+      if (!active() || held.has(key)) return;
+      held.set(key, direction);
+      if (!frame) {
+        lastTime = 0;
+        frame = requestAnimationFrame(tick);
+      }
+    }
+
+    function release(key) {
+      if (held.delete(key) && !held.size) pause();
+    }
+
+    function interact() {
+      if (!active() || !target) return;
+      pause();
+      onInteract(target);
+    }
+
+    window.addEventListener('keydown', event => {
+      if (!active() || event.ctrlKey || event.altKey || event.metaKey || event.target.closest?.('input,textarea,select,[contenteditable]')) return;
+      const key = event.key.toLowerCase();
+      if (Object.hasOwn(movement, key)) {
+        event.preventDefault();
+        if (!event.repeat) press(key, movement[key]);
+      } else if (key === 'e' && !event.repeat) {
+        event.preventDefault();
+        interact();
+      }
+    }, { signal });
+    window.addEventListener('keyup', event => release(event.key.toLowerCase()), { signal });
+    window.addEventListener('blur', pause, { signal });
+    window.addEventListener('pagehide', pause, { signal });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal });
+
+    for (const button of stage.querySelectorAll('[data-move]')) {
+      button.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        press(event.pointerId, button.dataset.move);
+      }, { signal });
+      for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        button.addEventListener(eventName, event => release(event.pointerId), { signal });
+      }
+    }
+
+    touch.addEventListener('change', () => updateTarget(true), { signal });
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+    return {
+      pause,
+      interact,
+      focus: () => canvas.focus({ preventScroll: true }),
+      dispose() {
+        // Callers save or reset state before replacing the play surface.
+        cancelAnimationFrame(frame);
+        observer.disconnect();
+        controls.abort();
+      },
+    };
+  }
+
+  return { spawn, secretCount: secrets.length + 1, positionOrSpawn, move, nearby, mount };
+})();

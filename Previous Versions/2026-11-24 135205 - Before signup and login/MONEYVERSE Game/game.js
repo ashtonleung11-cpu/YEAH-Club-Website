@@ -1,0 +1,1160 @@
+(() => {
+  const { rules, businesses, investments, certificates, payday, coffee, incidents, poolIncident, events, failureMessages } = Moneyverse;
+  const app = document.querySelector('#app');
+  const service = document.querySelector('#service');
+  const pauseDialog = document.querySelector('#pause-dialog');
+  const dialog = document.querySelector('#dialog');
+  const dialogContent = document.querySelector('#dialog-content');
+  const incidentDialog = document.querySelector('#incident');
+  const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
+  const money = cents => currency.format(cents / 100);
+  const signedMoney = cents => cents > 0 ? `+${money(cents)}` : money(cents);
+  const rate = points => `${points > 0 ? '+' : ''}${points / 100}%`;
+  const tone = value => value > 0 ? 'gain' : value < 0 ? 'loss' : '';
+  const timePerMonth = `${rules.monthSeconds / 60} minutes`;
+
+  const conversations = {
+    business: {
+      title: 'Business Owner',
+      service: 'View businesses',
+      quote: 'The purchase price buys you an asset. Profit is the cash that asset earns after costs. The two show up differently in your finances.',
+      tip: 'A business starts earning the month after you buy it. An upgrade costs $1,000 and adds $150 to monthly profit, but you still sell the business for its original price.',
+    },
+    bank: {
+      title: 'Banker',
+      service: 'Open bank services',
+      quote: 'Your liquid balance adds up cash, investments you can sell, and savings you can withdraw. Net worth includes businesses and CDs and subtracts what you owe.',
+      tip: 'Savings earn monthly interest and can be withdrawn when you need cash. Certificates of deposit pay more, but the money is locked until the CD matures.',
+    },
+    exchange: {
+      title: 'Investment Advisor',
+      service: 'Trade investments',
+      quote: 'Risk is how much your results can vary. A fund with smaller swings can still lose money, and a stock with more upside can fall further.',
+      tip: 'You can put $100 or more into any investment. Price changes affect your net worth right away. Selling converts the holding’s current value to cash.',
+    },
+    market: {
+      title: 'Market Manager',
+      service: 'View Market Stand',
+      quote: 'A lower price can leave you enough cash to handle bills or buy a second business.',
+      tip: 'The Market Stand costs $1,200 and normally earns $150 a month starting the month after you buy it.',
+    },
+    library: {
+      title: 'Librarian',
+      service: 'Try the budgeting challenges',
+      quote: 'Before you spend, work out what you need to keep on hand.',
+      tip: 'Try a few examples from the game. You can reveal each answer when you’re ready.',
+    },
+    newsroom: {
+      title: 'Editor',
+      service: 'Read the economic archive',
+      quote: 'The same economic event can hit your businesses and investments in different ways.',
+      tip: 'After each month closes, you can look up its headline and see how much it changed your finances.',
+    },
+  };
+
+  let state;
+  let storageAvailable = true;
+  let screen = 'home';
+  let notice = '';
+  let modalKind = '';
+  let town;
+  let marketAsset = 'growth';
+  let marketPeriod = 'closes';
+  let marketMonth = null;
+
+  try {
+    state = Moneyverse.load(window.localStorage);
+    if (state?.clock?.interactionPause) commit(Moneyverse.resumeGame(state));
+    if (state) screen = 'game';
+  } catch {
+    storageAvailable = false;
+  }
+
+  function commit(updated) {
+    state = updated;
+    try {
+      Moneyverse.save(window.localStorage, updated);
+      storageAvailable = true;
+    } catch {
+      storageAvailable = false;
+    }
+  }
+
+  function rows(items) {
+    return `<dl class="ledger">${items.map(([label, value, valueTone = '']) =>
+      `<div><dt>${label}</dt><dd class="${valueTone}">${value}</dd></div>`).join('')}</dl>`;
+  }
+
+  function balanceSheetRows(balance) {
+    const {
+      cash, investmentValue = 0, savings = 0, liquidBalance,
+      businessValue = 0, cdValue = 0, debt = 0, netWorth,
+    } = balance;
+    return [
+      ['Cash', money(cash), cash < 0 ? 'loss' : ''],
+      ['Investments', money(investmentValue)],
+      ['Savings', money(savings)],
+      ['Liquid balance', money(liquidBalance), liquidBalance < 0 ? 'loss' : ''],
+      ['Business assets', money(businessValue)],
+      ['Locked CDs', money(cdValue)],
+      ['Outstanding debt', money(debt)],
+      ['Net worth', money(netWorth)],
+    ];
+  }
+
+  function runEnded() {
+    return state?.phase === 'finished' || state?.phase === 'failed';
+  }
+
+  function startScreen() {
+    const label = !state ? 'Play game' : runEnded() ? 'View results' : 'Resume game';
+    return `<section class="intro">
+      <div class="intro-copy">
+        <p class="eyebrow">A financial RPG</p>
+        <h1 tabindex="-1">MONEY<span>VERSE</span></h1>
+        <p class="intro-lead">Explore the town, build a business, and manage your money for a year of surprises.</p>
+        ${!state ? '<p class="intro-goal"><strong>In your first month, visit the Banker.</strong> Decide how much cash to keep for a surprise bill.</p>' : ''}
+        <div class="button-row"><button class="button primary" data-action="play">${label} <span aria-hidden="true">→</span></button>
+          ${state ? '<button class="button subtle" data-action="restart">New game</button>' : ''}</div>
+      </div>
+      <div class="intro-rules" aria-label="Starting conditions">
+        <div class="intro-stat"><span>Starting cash</span><strong>$5,000</strong></div>
+        <div class="intro-stat"><span>Time to build</span><strong>${rules.months} months</strong></div>
+        <div class="intro-stat"><span>Time per month</span><strong>${timePerMonth}</strong></div>
+        <div class="intro-stat"><span>Trades per month</span><strong>Up to 2</strong></div>
+        <p>Your score tracks the gain or loss on your starting $5,000.</p>
+      </div>
+    </section>`;
+  }
+
+  function clockSeconds(now = Date.now()) {
+    if (state?.phase !== 'playing' || !state.clock) return 0;
+    const { deadline, pausedAt } = state.clock;
+    return Math.max(0, Math.ceil((deadline - (pausedAt ?? now)) / 1000));
+  }
+
+  function formatTime(seconds) {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  function countdown() {
+    return `<span class="round-clock" data-clock role="timer" aria-label="Time left this month">${formatTime(clockSeconds())}</span>`;
+  }
+
+  function marketDayLabel(now) {
+    return `Day ${Moneyverse.marketDay(state, now)}/${rules.daysPerMonth}`;
+  }
+
+  function dashboard(balance) {
+    const score = Moneyverse.netGain(balance.netWorth);
+    const advance = Moneyverse.paydayBalance(state);
+    const bars = Array.from({ length: rules.months }, (_, index) => {
+      const number = index + 1;
+      const status = number <= state.reports.length ? 'complete' : number === state.month ? 'current' : '';
+      return `<i class="${status}"></i>`;
+    }).join('');
+    const pips = Array.from({ length: rules.actions }, (_, index) => `<i class="${index < state.actions ? 'available' : ''}"></i>`).join('');
+
+    return `<section class="metrics" id="game-hud" aria-label="Current game status">
+      <div class="metric"><span class="metric-label">Month</span><strong>${state.month}<small> / ${rules.months}</small></strong>
+        <div class="month-progress"><span class="progress" aria-hidden="true">${bars}</span>${state.phase === 'playing' ? `<small id="market-day">${marketDayLabel()}</small><small aria-hidden="true">·</small><span class="month-time">${countdown()} <small>left</small></span>` : ''}</div></div>
+      <div class="metric"><span class="metric-label">Liquid balance</span>
+        <strong id="liquid-balance" class="${balance.liquidBalance < 0 ? 'negative-balance' : ''}">${money(balance.liquidBalance)}</strong><small>Cash balance ${money(balance.cash)}</small>
+        ${advance ? `<small class="payday-owed">Payday loan owed <b id="payday-owed">${money(balance.debt)}</b></small>` : ''}</div>
+      <div class="metric"><span class="metric-label">Net worth gain</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>Compared with starting $5,000</small></div>
+      <div class="metric"><span class="metric-label">Actions left</span><strong>${state.actions}<small> / ${rules.actions}</small></strong><span class="pips" aria-hidden="true">${pips}</span></div>
+    </section>`;
+  }
+
+  function marketWatchPrices() {
+    const prices = Moneyverse.marketPrices(state);
+    return rows(Object.entries(investments).map(([id, asset]) => [asset.name, money(prices[id])]));
+  }
+
+  function liquidShortfallWarning(report) {
+    return `Your liquid balance was ${money(report.liquidBalance)} at the end of month ${report.month}. The game ends if it’s below $0 again after month ${report.month + 1}’s income and bills.`;
+  }
+
+  function activity() {
+    const trades = state.transactions.filter(item => item.month === state.month);
+    const incident = state.clock?.charged ? incidents[state.clock.incidentId] : null;
+    const poolRepair = state.poolRepair?.month === state.month ? state.poolRepair : null;
+    const advance = Moneyverse.paydayBalance(state);
+    const previous = state.reports.find(report => report.month === state.month - 1);
+    return `<aside class="activity" id="game-activity">
+      <h2>This month</h2>
+      ${previous?.liquidBalance < 0 ? `<p class="cash-warning">${liquidShortfallWarning(previous)}</p>` : ''}
+      ${advance ? `<section class="inset payday-reminder" aria-labelledby="payday-reminder-title">
+        <h3 id="payday-reminder-title">Payday loan</h3>
+        <p><strong>${money(advance.dueAtDeadline)}</strong> due at month end.</p>
+        <p>Repay early at the Payday Counter. Any unpaid balance comes out of this month’s paycheck.</p>
+      </section>` : ''}
+      ${trades.length || incident || poolRepair ? `<ul class="activity-list">${trades.map(item =>
+        `<li><span>${Moneyverse.transactionLabel(item)}</span><strong class="${tone(item.cashChange)}">${signedMoney(item.cashChange)}</strong></li>`).join('')}
+        ${incident ? `<li><span>${incident.title}</span><strong class="loss">${signedMoney(-state.clock.incidentCost)}</strong></li>` : ''}
+        ${poolRepair ? `<li><span>Pool phone repair</span><strong class="loss">${signedMoney(-poolRepair.cost)}</strong></li>` : ''}</ul>` : '<p>No transactions yet.</p>'}
+      ${state.actions === 0 ? '<p class="small-note">Your next two actions unlock next month.</p>' : ''}
+      ${previous ? `<div class="last-event"><span class="eyebrow">Last month’s event</span><strong>${events[previous.eventId].title}</strong>
+        <button class="text-button" data-action="history" data-month="${previous.month}">Review month ${previous.month} →</button></div>` : ''}
+      ${state.phase === 'playing' ? `<section class="market-watch" aria-labelledby="market-watch-title">
+        <h3 id="market-watch-title">Market watch</h3>
+        <p>Simulated prices update every 5 seconds in town.</p>
+        <div id="market-watch-prices">${marketWatchPrices()}</div>
+      </section>` : ''}
+    </aside>`;
+  }
+
+  function townCenter() {
+    const expected = Moneyverse.eligibleBusinesses(state).reduce((sum, business) => sum + business.profit, 0);
+    const advance = Moneyverse.paydayBalance(state);
+    return `<section class="inset">
+        <h3>Expected cash this month</h3>
+        ${rows([['Regular income', signedMoney(rules.income), 'gain'],
+          ...(advance ? [['Payday repayment at month end', signedMoney(-advance.dueAtDeadline), 'loss']] : []),
+          ['Living expenses', signedMoney(-rules.expenses), 'loss'], ['Business profit before events', money(expected)]])}
+        <p class="small-note">The month closes automatically when time runs out. End it here to advance directly to payday.</p>
+      </section>
+      <div class="panel-actions"><button class="button primary" data-action="end-month">End month ${state.month} <span aria-hidden="true">→</span></button>
+        <span>${state.actions ? `You can end the month with ${state.actions} unused ${state.actions === 1 ? 'action' : 'actions'}.` : 'You’ve used both actions.'}</span></div>`;
+  }
+
+  function tradeButton(type, id, text, style = 'subtle') {
+    const offer = Moneyverse.quote(state, type, id);
+    return `<button class="button ${style}" data-action="trade" data-type="${type}" data-id="${id}"${offer.error ? ` disabled title="${offer.error}"` : ''}>${text}</button>`;
+  }
+
+  function businessDistrict(ids) {
+    return `<p>Businesses earn monthly cash and keep their purchase price as asset value.</p>
+      <div class="shop-list">${ids.map(id => {
+        const business = businesses[id];
+        const owned = state.owned[id];
+        const profit = business.profit + (owned?.upgraded ? rules.upgradeProfit : 0);
+        const wait = owned?.purchaseMonth === state.month;
+        const firstProfitMonth = owned ? owned.purchaseMonth + 1 : state.month + 1;
+        const timing = firstProfitMonth > rules.months ? 'No profit before this game ends.' : `First profit in month ${firstProfitMonth}.`;
+        return `<section class="shop-card">
+          <div class="shop-heading"><h3>${business.name}</h3><span class="tag${owned ? ' owned' : ''}">${owned ? (owned.upgraded ? 'Upgraded' : 'Owned') : money(business.price)}</span></div>
+          <p>${business.description}</p>
+          <p class="shop-fact">${money(profit)} per month <span>before events</span></p>
+          ${!owned || wait ? `<p class="small-note">${timing}</p>` : ''}
+          ${!owned && state.actions > 0 && state.cash < business.price ? '<p class="small-note loss">You don’t have enough cash for this business.</p>' : ''}
+          ${owned && !owned.upgraded && state.actions > 0 && state.cash < rules.upgradeCost ? '<p class="small-note loss">You need $1,000 in cash to upgrade.</p>' : ''}
+          <div class="button-row">${owned
+            ? `${owned.upgraded ? '' : tradeButton('upgrade-business', id, 'Upgrade · $1,000')}${tradeButton('sell-business', id, `Sell for ${money(business.price)}`)}`
+            : tradeButton('buy-business', id, `Buy for ${money(business.price)}`, 'primary')}</div>
+        </section>`;
+      }).join('')}</div>`;
+  }
+
+  function moneyForm({ type, id, name, verb, minimum, max, disabled = false }) {
+    const field = type.endsWith('savings') || id === 'loan' ? type : id;
+    const disabledAttr = disabled || state.actions < 1 || max < minimum ? ' disabled' : '';
+    return `<form class="money-form" data-type="${type}" data-id="${id}" data-max="${Math.max(0, max)}" novalidate>
+      <label for="amount-${field}">${verb} ${name} (dollars)</label>
+      <div class="invest-fields"><div class="amount-field"><span aria-hidden="true">$</span><input id="amount-${field}" name="amount" type="text" inputmode="decimal" maxlength="12" placeholder="${minimum / 100}" aria-describedby="error-${field}"${disabledAttr}></div>
+        <button type="button" class="button subtle" data-action="max"${disabledAttr}>Max</button>
+        <button type="submit" class="button primary" aria-label="${verb} ${name}"${disabledAttr}>${verb}</button></div>
+      <p class="form-error" id="error-${field}" role="alert"></p>
+    </form>`;
+  }
+
+  function bank(balance) {
+    const score = Moneyverse.netGain(balance.netWorth);
+    const actionsUsed = state.actions === 0;
+    const depositCash = Math.max(0, balance.cash);
+    const depositGuide = depositCash < rules.minimumSavings
+      ? 'You need at least $1 in spendable cash to make a savings deposit.'
+      : `Available to deposit: ${money(depositCash)} in cash.`;
+    return `<section class="inset bank-balances"><h3>Balance sheet</h3>
+        ${rows([...balanceSheetRows(balance), ['Gain vs. starting $5,000', signedMoney(score), tone(score)]])}
+      </section>
+      ${actionsUsed
+        ? '<p class="bank-note bank-limit">You’ve used both actions this month. You can make another bank transaction next month.</p>'
+        : `<p class="bank-note">${state.actions} ${state.actions === 1 ? 'action' : 'actions'} left this month. Depositing, withdrawing, and opening a CD each use one action.</p>`}
+      <details class="bank-section" id="savings-section" open>
+        <summary>Savings account <span>${money(balance.savings)}</span></summary>
+        <div class="bank-options"><p>${rules.savingsRate / 100}% annual rate. Interest is paid monthly. Withdraw money whenever you have an action available.</p>
+          ${actionsUsed ? '' : `<p class="deposit-guide${depositCash < rules.minimumSavings ? ' bank-limit' : ''}">${depositGuide}</p>`}
+          ${moneyForm({ type: 'deposit-savings', id: 'savings', name: 'into savings', verb: 'Deposit', minimum: rules.minimumSavings, max: state.cash })}
+          ${moneyForm({ type: 'withdraw-savings', id: 'savings', name: 'from savings', verb: 'Withdraw', minimum: rules.minimumWithdrawal, max: state.savings })}
+        </div>
+      </details>
+      <details class="bank-section" id="cd-section">
+        <summary>Certificates of deposit (CDs) <span>${money(balance.cdValue)}</span></summary>
+        <div class="bank-options"><p>Deposit at least $100. Your money stays locked until maturity, when the principal and interest return to cash automatically.</p>
+          <div class="shop-list">${Object.entries(certificates).map(([id, plan]) => {
+            const due = Moneyverse.maturityMonth(state.month, plan);
+            return `<section class="shop-card"><div class="shop-heading"><h3>${plan.name}</h3><span class="tag">${plan.rate / 100}% annual rate</span></div>
+              <p>${due <= rules.months ? `Pays out at the end of month ${due}.` : 'This CD would mature after the game ends.'}</p>
+              ${moneyForm({ type: 'open-cd', id, name: plan.name, verb: 'Open', minimum: rules.minimumCertificate, max: state.cash, disabled: due > rules.months })}
+            </section>`;
+          }).join('')}</div>
+          ${state.deposits.length ? `<h3 class="deposit-heading">Your open CDs</h3>${rows(state.deposits.map(deposit =>
+            [`${certificates[deposit.id].name} · Due month ${deposit.due}`, money(deposit.principal)]))}` : ''}
+        </div>
+      </details>
+      <details class="bank-section history" id="bank-history"><summary>Month history</summary>${state.reports.length ?
+        `<ul>${[...state.reports].reverse().map(report => `<li><button class="history-row" data-action="history" data-month="${report.month}">
+          <span><strong>Month ${report.month}</strong><small>${events[report.eventId].title}</small></span><span>${signedMoney(Moneyverse.netGain(report.netWorth))} <span aria-hidden="true">→</span></span>
+        </button></li>`).join('')}</ul>` : '<p class="bank-options small-note">Your first report will appear after you end month 1.</p>'}</details>`;
+  }
+
+  function paydayCounter(balance) {
+    const advance = Moneyverse.paydayBalance(state);
+    if (advance) {
+      return `<section class="inset">
+        <h3>Payday loan repayment</h3>
+        ${rows([['Owed now', money(advance.total), 'loss'],
+          ['Cash advanced', money(advance.principal)],
+          advance.fee ? ['Original one-time fee', money(advance.fee), 'loss'] :
+            ['Interest accrued', money(advance.interest), 'loss'],
+          ['Owed at month end', money(advance.dueAtDeadline)],
+          ['Paycheck after that repayment', money(rules.income - advance.dueAtDeadline)]])}
+        <p class="small-note">Repay the current balance here without using an action. Advancing to month end takes the payoff shown above from your paycheck.</p>
+        <div class="panel-actions">
+          ${tradeButton('repay-payday', 'advance', `Repay ${money(advance.total)} now`, 'primary')}
+          ${state.cash < advance.total ? '<span>Early repayment requires enough cash to pay in full.</span>' : ''}
+        </div>
+      </section>`;
+    }
+    if (balance.debt > 0) {
+      return `<section class="inset">
+        <h3>Previous bank balance</h3>
+        <p>You still owe <strong>${money(balance.debt)}</strong> on an earlier bank loan. Its original terms still apply. Repay it here before taking a payday advance.</p>
+        ${moneyForm({ type: 'repay-loan', id: 'loan', name: 'previous balance', verb: 'Repay', minimum: 1, max: Math.min(balance.cash, balance.debt) })}
+      </section>`;
+    }
+
+    return `<p>Interest compounds at ${payday.monthlyInterestPercent}% per full ${rules.monthSeconds / 60}-minute game month, based on how long you hold the advance. Any unpaid balance comes out of your ${money(rules.income)} paycheck when this month closes. Taking an advance costs one action.</p>
+      ${state.actions === 0 ? '<p class="bank-note bank-limit">You’ve used both actions this month.</p>' : ''}
+      <div class="shop-list">${payday.amounts.map(amount => {
+        const fullMonthInterest = Moneyverse.paydayInterest(amount, rules.monthSeconds * 1000);
+        return `<section class="shop-card">
+          <div class="shop-heading"><h3>${money(amount)} advance</h3><span class="tag">Up to ${money(fullMonthInterest)} interest</span></div>
+          <p>Repay up to <strong>${money(amount + fullMonthInterest)}</strong> if you hold it for the entire month.</p>
+          <div class="button-row">${tradeButton('payday-advance', String(amount), `Take ${money(amount)} advance`, 'primary')}</div>
+        </section>`;
+      }).join('')}</div>`;
+  }
+
+  function marketTime(point, compact = false) {
+    if (point.time !== undefined) return formatTime(point.time);
+    if (point.day !== undefined) {
+      if (point.day === 0) return compact ? 'Open' : 'Month opening';
+      return compact ? `D${point.day}` : `Day ${point.day} close`;
+    }
+    const { month } = point;
+    if (month < 0) {
+      const months = -month;
+      if (compact) return months % 12 === 0 ? `−${months / 12}y` : `−${months}m`;
+      return `${months} ${months === 1 ? 'month' : 'months'} before game`;
+    }
+    if (month === 0) return compact ? 'Start' : 'Game opening';
+    return compact ? `M${month}` : `Month ${month} close`;
+  }
+
+  function selectedMarketMonth() {
+    return marketMonth && state.reports[marketMonth - 1]?.market?.[marketAsset] ? marketMonth : state.month;
+  }
+
+  function marketPoints() {
+    return Moneyverse.priceHistory(state, marketAsset, marketPeriod, { month: selectedMarketMonth() });
+  }
+
+  function marketMonthPicker() {
+    const selected = selectedMarketMonth();
+    const months = state.reports.filter(report => report.market?.[marketAsset]).reverse();
+    return `<div class="market-month">
+      <label for="market-month">Game month</label>
+      <select id="market-month">
+        <option value="">This month (Month ${state.month})</option>
+        ${months.map(({ month }) => `<option value="${month}"${month === selected ? ' selected' : ''}>Month ${month}</option>`).join('')}
+      </select>
+    </div>`;
+  }
+
+  function paintMarketChart() {
+    const canvas = service.querySelector('#market-chart');
+    if (canvas) drawMarketChart(canvas, marketPoints(), point => marketTime(point, true));
+  }
+
+  function marketView() {
+    const points = marketPoints();
+    const latest = points.at(-1);
+    const current = marketPeriod === 'current';
+    const daily = marketPeriod === 'daily';
+    const name = investments[marketAsset].name;
+    const metric = current ? 'last update' : marketTime(latest);
+    const tablePoints = current ? points.slice(-12) : [...points].reverse();
+    const chartLabel = current ? 'price this month' : daily ? `daily closes for month ${selectedMarketMonth()}`
+      : 'monthly closing prices, including simulated pre-game history';
+    const timeColumn = current ? 'Elapsed time' : daily ? 'Trading day' : 'Month';
+    let note = '';
+    if (current && points.length === 1) note = 'The first price move appears after five seconds in town.';
+    if (daily) {
+      note = `${points.length - 1} of ${rules.daysPerMonth} daily closes.`;
+      if (points.some(point => point.reconstructed)) note += ' Missing closes were simulated from the saved prices.';
+    }
+    if (marketPeriod === 'closes') note = `${-points[0].month} months of simulated closes before the game, plus your month-end prices. Select Daily closes for individual trading days.`;
+    return `${daily ? marketMonthPicker() : ''}
+      <div class="market-quote"><strong>${money(latest.price)}</strong>
+        ${latest.rate === null ? `<span>${daily ? 'Month opening' : 'Starting price'}</span>` :
+          `<span class="${tone(latest.rate)}">${rate(latest.rate)} · ${metric}</span>`}</div>
+      <canvas id="market-chart" role="img" aria-label="${name} ${chartLabel}, latest ${money(latest.price)}">Open the price table for the values.</canvas>
+      ${note ? `<p class="market-note">${note}</p>` : ''}
+      <details id="market-price-table"><summary>${current && tablePoints.length < points.length ? 'View recent prices' : 'View price table'}</summary>
+        <table class="price-table"><caption class="visually-hidden">${name} ${chartLabel}</caption>
+          <thead><tr><th scope="col">${timeColumn}</th><th scope="col">Price</th><th scope="col">Change</th></tr></thead>
+          <tbody>${tablePoints.map(point => `<tr><th scope="row">${marketTime(point)}</th>
+            <td>${money(point.price)}</td><td class="${tone(point.rate)}">${point.rate === null ? '—' : rate(point.rate)}</td></tr>`).join('')}</tbody></table>
+      </details>`;
+  }
+
+  function updateMarketView(action, id) {
+    if (action === 'market-asset') marketAsset = id;
+    else marketPeriod = id;
+    for (const choice of service.querySelectorAll(`[data-action="${action}"]`)) {
+      choice.setAttribute('aria-pressed', String(choice.dataset.id === id));
+    }
+    redrawMarketView();
+  }
+
+  function redrawMarketView() {
+    const priceTableOpen = service.querySelector('#market-price-table').open;
+    service.querySelector('#market-view').innerHTML = marketView();
+    service.querySelector('#market-price-table').open = priceTableOpen;
+    paintMarketChart();
+  }
+
+  function stockExchange() {
+    const prices = Moneyverse.marketPrices(state);
+    return `<section class="market-panel" aria-labelledby="market-title">
+        <h3 id="market-title">Market price history</h3>
+        <p>Simulated prices update every five seconds in town and freeze while you trade. A closing price is recorded at the end of each trading day.</p>
+        <div class="market-picker" role="group" aria-label="Choose an investment to chart">${Object.entries(investments).map(([id, asset]) =>
+          `<button class="button subtle" data-action="market-asset" data-id="${id}" aria-pressed="${marketAsset === id}">${asset.name}</button>`).join('')}</div>
+        <div class="market-picker" role="group" aria-label="Price history period">
+          <button class="button subtle" data-action="market-period" data-id="closes" aria-pressed="${marketPeriod === 'closes'}">Monthly history</button>
+          <button class="button subtle" data-action="market-period" data-id="daily" aria-pressed="${marketPeriod === 'daily'}">Daily closes</button>
+          <button class="button subtle" data-action="market-period" data-id="current" aria-pressed="${marketPeriod === 'current'}">This month</button>
+        </div>
+        <div id="market-view">${marketView()}</div>
+      </section>
+      ${state.actions > 0 && state.cash < rules.minimumInvestment ? '<p class="small-note loss">You need at least $100 in cash to invest.</p>' : ''}
+      <div class="shop-list">${Object.entries(investments).map(([id, asset]) => `<section class="shop-card">
+        <div class="shop-heading"><h3>${asset.name}</h3><span class="tag">${asset.risk}</span></div>
+        <p>${asset.company} · ${asset.type}</p>
+        <p class="shop-fact">${money(prices[id])} <span>price</span> · ${money(state.holdings[id])} <span>current holding</span></p>
+        ${moneyForm({ type: 'buy-investment', id, name: asset.name, verb: 'Buy', minimum: rules.minimumInvestment, max: state.cash })}
+        ${state.holdings[id] > 0 ? tradeButton('sell-investment', id, `Sell all for ${money(state.holdings[id])}`) : ''}
+      </section>`).join('')}</div>`;
+  }
+
+  function library() {
+    const clinicBill = incidents.illness.cost;
+    return `<p>Work each one out, then open the answer to check your reasoning.</p>
+      <div class="lesson-list">
+        <details class="inset" id="lesson-cash">
+          <summary>Budget for a surprise bill</summary>
+          <p>You earn ${money(rules.income)} and pay ${money(rules.expenses)} in living expenses, then get a ${money(clinicBill)} clinic bill. What is your balance after paying both?</p>
+          <details id="answer-cash"><summary>Reveal answer</summary><p><strong>${money(rules.income - rules.expenses - clinicBill)}.</strong> Subtract ${money(rules.expenses)} for living expenses and ${money(clinicBill)} for the clinic from your ${money(rules.income)} income.</p></details>
+        </details>
+        <details class="inset" id="lesson-savings">
+          <summary>Choose where to keep your cash</summary>
+          <p>You’ll need $200 next month. Would a regular savings account or a three-month CD make that money easier to access?</p>
+          <details id="answer-savings"><summary>Reveal answer</summary><p><strong>Regular savings.</strong> You can withdraw it when needed. A CD locks up the cash until maturity.</p></details>
+        </details>
+        <details class="inset" id="lesson-business">
+          <summary>Compare two businesses</summary>
+          <p>You have $2,000 in cash and want $500 left for bills. Which can you afford right now, a $2,000 Café or a $1,200 Market Stand?</p>
+          <details id="answer-business"><summary>Reveal answer</summary><p><strong>The Market Stand.</strong> It leaves $800 in cash. Buying the Café would use all $2,000.</p></details>
+        </details>
+      </div>`;
+  }
+
+  function newsroom() {
+    if (!state.reports.length) return '<p>The first headline will appear after month 1 closes.</p>';
+    const stories = [...state.reports].reverse().map(report => {
+      const impact = report.cashEvent + report.businessEvent + report.investmentEvent;
+      return `<li><button class="history-row" data-action="history" data-month="${report.month}">
+        <span><strong>${events[report.eventId].title}</strong><small>Month ${report.month} · View report</small></span>
+        <span class="${tone(impact)}">${signedMoney(impact)}</span>
+      </button></li>`;
+    }).join('');
+    return `<p>Browse past headlines and see how each event affected your finances.</p>
+      <div class="history newsroom-history"><ul>${stories}</ul></div>`;
+  }
+
+  function coffeeStand() {
+    return `<p>Take a coffee to go and move at ${coffee.speed}× walking speed for ${coffee.seconds} seconds. The purchase leaves your monthly actions available.</p>
+      <div class="panel-actions">
+        <button type="button" class="button primary" data-action="buy-coffee" aria-describedby="coffee-message">Buy coffee · ${money(coffee.price)}</button>
+        <span id="coffee-message" role="status"></span>
+      </div>`;
+  }
+
+  function gameScreen() {
+    const balance = Moneyverse.totals(state);
+    return `${dashboard(balance)}
+      <div class="game-layout">
+        <section class="town-stage" aria-labelledby="town-title">
+          <div class="town-heading">
+            <div class="town-location">
+              <h1 id="town-title">Town</h1><span id="town-district"></span>
+              <span class="coffee-boost" id="coffee-boost" hidden>${coffee.speed}× speed · <span role="timer" aria-label="Coffee boost time left"></span></span>
+            </div>
+            <p class="town-keys" id="town-keys"><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Move</span><span><kbd>E</kbd> Interact</span><span class="town-touch-hint">Hold a direction button to move</span></p>
+            <button type="button" class="button subtle pause-button" data-action="pause" aria-keyshortcuts="Escape"><span aria-hidden="true">Ⅱ</span> Pause</button>
+          </div>
+          <canvas width="800" height="460" tabindex="0" aria-label="Top-down town with Downtown, Market Row, Library Walk, and Pond Park" aria-describedby="town-keys town-district town-prompt">Your browser needs canvas support to display the town.</canvas>
+          <div class="town-controls">
+            <p id="town-prompt" role="status"></p>
+            <div class="touch-move" role="group" aria-label="Move character">
+              <button type="button" data-move="left" aria-label="Move left">←</button><button type="button" data-move="up" aria-label="Move up">↑</button>
+              <button type="button" data-move="down" aria-label="Move down">↓</button><button type="button" data-move="right" aria-label="Move right">→</button>
+            </div>
+            <button type="button" class="button subtle" data-action="interact" disabled>Interact</button>
+          </div>
+        </section>
+        ${activity()}
+      </div>
+      <div class="game-bottom"><p id="notice" role="status">${notice}</p></div>`;
+  }
+
+  const services = {
+    town: { title: 'Town Center', content: townCenter },
+    coffee: { title: 'Coffee Stand', content: coffeeStand },
+    business: { title: 'Business District', content: () => businessDistrict(['cafe', 'store']) },
+    bank: { title: 'Bank', content: bank },
+    payday: { title: 'Payday Counter', content: paydayCounter },
+    exchange: { title: 'Stock Exchange', content: stockExchange },
+    market: { title: 'Market Hall', content: () => businessDistrict(['stand']) },
+    library: { title: 'Community Library', content: library },
+    newsroom: { title: 'Economic Archive', content: newsroom },
+  };
+
+  function showService(site, showMenu = !conversations[site], feedback = '') {
+    if (!freezeRound(true)) return;
+    const npc = conversations[site];
+    const location = services[site];
+    const title = showMenu ? location.title : npc.title;
+    const body = showMenu ? location.content(Moneyverse.totals(state)) : `<blockquote>“${npc.quote}”</blockquote><p>${npc.tip}</p>`;
+    service.dataset.site = site;
+    service.dataset.menu = String(showMenu);
+    service.innerHTML = `<div class="dialog-head">
+        <h2 id="service-title" tabindex="-1">${title}</h2>
+        <p class="service-status">Cash ${money(state.cash)} <span aria-hidden="true">·</span> Actions left ${state.actions} / ${rules.actions} <span aria-hidden="true">·</span> ${countdown()} left (paused)</p>
+      </div>
+      <div class="dialog-body">${body}${feedback ? `<p class="service-notice" role="status">${feedback}</p>` : ''}</div>
+      <div class="dialog-actions">
+        <button class="button subtle" data-action="close-service">Back to town</button>
+        ${showMenu ? '' : `<button class="button primary" data-action="service-menu">${npc.service} →</button>`}
+      </div>`;
+    if (!service.open) service.showModal();
+    if (site === 'coffee') refreshCoffee();
+    paintMarketChart();
+    service.scrollTop = 0;
+    (showMenu ? service.querySelector('#service-title') : service.querySelector('[data-action="service-menu"]')).focus({ preventScroll: true });
+  }
+
+  function refreshService(feedback, preserveAmounts = false) {
+    if (!service.open) return;
+    const opened = [...service.querySelectorAll('details[id]')].map(details => [details.id, details.open]);
+    const amounts = preserveAmounts ? [...service.querySelectorAll('input[name="amount"]')].map(input => [input.id, input.value]) : [];
+    const scroll = service.scrollTop;
+    showService(service.dataset.site, service.dataset.menu === 'true', feedback);
+    for (const [id, open] of opened) document.getElementById(id).open = open;
+    for (const [id, value] of amounts) document.getElementById(id).value = value;
+    service.scrollTop = scroll;
+  }
+
+  function resultsScreen() {
+    const result = Moneyverse.results(state);
+    const failure = result.failure ? failureMessages[result.failure] : '';
+    const score = Moneyverse.netGain(result.netWorth);
+    return `<section class="results">
+      <div class="results-hero${failure ? ' failed' : ''}">
+        ${failure
+          ? `<p class="eyebrow">Run ended in month ${state.month}</p><h1 tabindex="-1">Game over</h1><p class="failure-reason">${failure}</p><p class="score-label">Net worth gain</p>`
+          : `<p class="eyebrow">${state.month} months complete</p><h1 tabindex="-1">Net worth gain</h1>`}
+        <strong class="score${score < 0 ? ' negative-score' : ''}">${signedMoney(score)}</strong>
+        <p>Compared with starting $5,000</p>
+        ${result.achievements.length ? `<ul class="achievements" aria-label="Achievements">${result.achievements.map(name => `<li>${name}</li>`).join('')}</ul>` : ''}</div>
+      <section class="panel result-details"><h2>Final balance sheet</h2>
+        ${rows(balanceSheetRows(result))}
+        <h2>Across your run</h2>
+        ${rows([['Businesses still owned', result.businessCount], ['Total business profit', money(result.businessProfit)],
+          ['Total investment gain or loss', signedMoney(result.investmentChange), tone(result.investmentChange)],
+          ['Bank interest earned', money(result.bankInterest)],
+          ...(result.loanInterest ? [['Interest on previous bank loan', money(result.loanInterest), 'loss']] : []),
+          ...(result.paydayInterestPaid ? [['Interest on payday advances', money(result.paydayInterestPaid), 'loss']] : []),
+          ...(result.paydayFees ? [['Fees on earlier payday advances', money(result.paydayFees), 'loss']] : []),
+          ['Surprise bills paid', money(result.surpriseCosts)]])}
+        <div class="button-row"><button class="button primary" data-action="play-again">Play again</button><button class="button subtle" data-action="home">Return to homepage</button></div>
+      </section>
+    </section>`;
+  }
+
+  function visit(target) {
+    if (syncRound()) return;
+    if (!target.secret) {
+      showService(target.id);
+      return;
+    }
+    if (!state.discoveries.includes(target.id)) {
+      commit({ ...state, discoveries: [...state.discoveries, target.id] });
+    }
+    openDialog({
+      title: target.title,
+      body: `<p>${target.text}</p><p class="discovery-count">Town secrets found: ${state.discoveries.length} / ${MoneyverseTown.secretCount}</p>`,
+      label: 'Back to town',
+    });
+  }
+
+  function render({ focus = false } = {}) {
+    town?.dispose();
+    town = null;
+    if (screen === 'game' && state.phase === 'playing' && !state.clock) commit(Moneyverse.startClock(state));
+    app.innerHTML = screen === 'home' ? startScreen() : runEnded() ? resultsScreen() : gameScreen();
+    const stage = app.querySelector('.town-stage');
+    if (stage) {
+      town = MoneyverseTown.mount(stage, {
+        position: state.player,
+        active: () => roundActive() && !isPaused() && Date.now() < state.clock.deadline && !service.open && !dialog.open && !incidentDialog.open,
+        speedMultiplier: () => Moneyverse.coffeeTimeLeft(state) > 0 ? coffee.speed : 1,
+        onInteract: visit,
+        onPosition: player => commit({ ...state, player }),
+        onEnterPool: handlePoolEntry,
+      });
+      refreshCoffee();
+      if (state.phase === 'playing') town.focus();
+    } else if (focus) app.querySelector('h1').focus();
+    if (!storageAvailable) app.insertAdjacentHTML('beforeend', '<p class="save-warning">Browser saving is unavailable. Keep this tab open to keep your progress.</p>');
+    if (screen === 'game' && state.phase === 'report') openReport(state.reports.at(-1), true);
+    if (roundActive() && Moneyverse.isManuallyPaused(state)) openPauseMenu();
+    syncRound();
+  }
+
+  function refreshHud() {
+    app.querySelector('#game-hud').outerHTML = dashboard(Moneyverse.totals(state));
+    app.querySelector('#game-activity').outerHTML = activity();
+    app.querySelector('#notice').textContent = notice;
+  }
+
+  function refreshMarketHud() {
+    const balance = Moneyverse.totals(state);
+    const prices = app.querySelector('#market-watch-prices');
+    const liquidity = app.querySelector('#liquid-balance');
+    prices.innerHTML = marketWatchPrices();
+    liquidity.textContent = money(balance.liquidBalance);
+    liquidity.classList.toggle('negative-balance', balance.liquidBalance < 0);
+    refreshDebtAndScore(balance);
+  }
+
+  function refreshDebtAndScore(balance) {
+    const owed = app.querySelector('#payday-owed');
+    if (owed) {
+      const amount = money(balance.debt);
+      if (owed.textContent !== amount) owed.textContent = amount;
+    }
+
+    const metric = app.querySelector('#net-worth-gain');
+    const score = Moneyverse.netGain(balance.netWorth);
+    const amount = signedMoney(score);
+    if (metric.textContent !== amount) metric.textContent = amount;
+    metric.classList.toggle('negative-score', score < 0);
+  }
+
+  function refreshCoffee(now = Date.now()) {
+    const badge = app.querySelector('#coffee-boost');
+    if (!badge) return;
+    const seconds = Math.ceil(Moneyverse.coffeeTimeLeft(state, now) / 1000);
+    const timer = badge.querySelector('[role="timer"]');
+    const time = `${seconds}s`;
+    badge.hidden = seconds === 0;
+    if (timer.textContent !== time) timer.textContent = time;
+
+    const button = service.open && service.querySelector('[data-action="buy-coffee"]');
+    if (button) {
+      const { error } = Moneyverse.quote(state, 'buy-coffee', 'coffee', undefined, now);
+      button.disabled = Boolean(error);
+      const message = service.querySelector('#coffee-message');
+      if (message.textContent !== (error ?? '')) message.textContent = error ?? '';
+    }
+  }
+
+  function buyCoffee() {
+    const result = Moneyverse.trade(state, 'buy-coffee', 'coffee');
+    if (result.error) {
+      refreshCoffee();
+      return;
+    }
+    const found = result.state.discoveries.length > state.discoveries.length;
+    commit(result.state);
+    notice = found ? `Easter egg found · ${state.discoveries.length} / ${MoneyverseTown.secretCount}` : '';
+    refreshHud();
+    refreshCoffee();
+    service.close();
+  }
+
+  function roundActive() {
+    return screen === 'game' && state?.phase === 'playing';
+  }
+
+  function isPaused() {
+    return state?.clock?.pausedAt !== undefined;
+  }
+
+  function freezeRound(interaction) {
+    town?.pause();
+    if (!roundActive()) return true;
+    if (!isPaused()) {
+      const frozen = Moneyverse.pauseGame(state, Date.now(), { interaction });
+      if (frozen === state) {
+        syncRound();
+        return false;
+      }
+      commit(frozen);
+      refreshMarketHud();
+      refreshClock(state.clock.pausedAt);
+    } else if (!interaction && state.clock.interactionPause) {
+      const { interactionPause, ...clock } = state.clock;
+      commit({ ...state, clock });
+    }
+    return true;
+  }
+
+  function openPauseMenu() {
+    if (!roundActive() || service.open || pauseDialog.open || syncRound() || !freezeRound(false)) return;
+    document.querySelector('#pause-time').textContent = formatTime(clockSeconds());
+    pauseDialog.querySelector('[data-action="home"]').textContent = storageAvailable ? 'Save and return to title' : 'Return to title';
+    pauseDialog.showModal();
+  }
+
+  function resumePlay() {
+    if (isPaused()) commit(Moneyverse.resumeGame(state));
+    if (pauseDialog.open) pauseDialog.close();
+    town?.focus();
+  }
+
+  function resumeAfterInteraction() {
+    if (roundActive() && state.clock.interactionPause && !service.open && !dialog.open && !incidentDialog.open && !pauseDialog.open) {
+      commit(Moneyverse.resumeGame(state));
+    }
+  }
+
+  function settleMonth(timedOut = false) {
+    if (!roundActive() || Moneyverse.isManuallyPaused(state)) return;
+    town?.pause();
+    for (const overlay of [incidentDialog, dialog, service]) {
+      if (overlay.open) overlay.close();
+    }
+    commit(Moneyverse.endMonth(state, { timedOut }));
+    notice = '';
+    render();
+  }
+
+  function incidentCard(event, cost) {
+    return `<section class="event-card surprise-card"><p class="eyebrow">Surprise bill</p><h3>${event.title}</h3>
+      <p>${event.description}</p><strong class="loss">${signedMoney(-cost)} from cash</strong></section>`;
+  }
+
+  function handlePoolEntry(player) {
+    const next = Moneyverse.chargePoolRepair(state);
+    if (next === state) return false;
+    commit({ ...next, player });
+    refreshHud();
+    showIncident(poolIncident, next.poolRepair.cost);
+    return true;
+  }
+
+  function showIncident(event, cost) {
+    if (!freezeRound(true)) return;
+    incidentDialog.innerHTML = `<div class="dialog-head"><h2 id="incident-title">An unexpected expense</h2>
+        <p class="service-status">${countdown()} left (paused)</p></div>
+      <div class="dialog-body">${incidentCard(event, cost)}<p>Cash after paying the bill: <strong>${money(state.cash)}</strong>.</p>
+        ${state.cash < 0 ? '<p class="loss">Your cash is below zero. You can withdraw savings or sell an asset if you have an action left.</p>' : ''}</div>
+      <div class="dialog-actions"><button type="button" class="button primary" autofocus>Continue</button></div>`;
+    incidentDialog.querySelector('button').addEventListener('click', () => incidentDialog.close());
+    incidentDialog.showModal();
+  }
+
+  function refreshClock(now) {
+    const day = app.querySelector('#market-day');
+    const label = marketDayLabel(now);
+    if (day.textContent !== label) day.textContent = label;
+
+    const seconds = clockSeconds(now);
+    const time = formatTime(seconds);
+    for (const clock of document.querySelectorAll('[data-clock]')) {
+      if (clock.textContent !== time) clock.textContent = time;
+      clock.classList.toggle('urgent', seconds <= 15);
+    }
+  }
+
+  function syncRound() {
+    if (!roundActive() || isPaused()) return false;
+    const now = Date.now();
+    if (now >= state.clock.deadline) {
+      settleMonth(true);
+      return true;
+    }
+
+    const updated = Moneyverse.advanceMarket(state, { now });
+    if (updated !== state) {
+      commit(updated);
+      refreshMarketHud();
+    } else if (state.paydayTimeAtBorrow != null) {
+      refreshDebtAndScore(Moneyverse.totals(state, now));
+    }
+
+    refreshClock(now);
+    refreshCoffee(now);
+    if (state.clock.charged || incidentDialog.open || now < state.clock.incidentAt) return false;
+    town?.pause();
+    const event = incidents[state.clock.incidentId];
+    commit(Moneyverse.chargeIncident(state));
+    refreshHud();
+    showIncident(event, state.clock.incidentCost);
+    return true;
+  }
+
+  function openDialog({ title, body, label = 'Close', confirm, cancel = false, kind = 'info' }) {
+    if (!freezeRound(true)) return;
+    modalKind = kind;
+    dialogContent.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${title}</h2>
+      ${roundActive() ? `<p class="service-status">${countdown()} left${isPaused() ? ' (paused)' : ''}</p>` : ''}</div>
+      <div class="dialog-body">${body}</div>
+      <div class="dialog-actions">${cancel ? '<button type="button" class="button subtle" id="dialog-cancel" autofocus>Cancel</button>' : ''}
+        <button type="button" class="button primary" id="dialog-confirm"${cancel ? '' : ' autofocus'}>${label}</button></div>`;
+    dialogContent.querySelector('#dialog-cancel')?.addEventListener('click', () => dialog.close());
+    dialogContent.querySelector('#dialog-confirm').addEventListener('click', () => {
+      dialog.close();
+      if (!syncRound()) confirm?.();
+    });
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    if (kind === 'report') {
+      const titleElement = dialogContent.querySelector('#dialog-title');
+      titleElement.tabIndex = -1;
+      titleElement.focus({ preventScroll: true });
+    }
+  }
+
+  function reportMarketCloses(report) {
+    const ids = Object.keys(investments).filter(id => report.market?.[id]);
+    if (!ids.length) return '';
+    const prices = ids.map(id => Moneyverse.priceHistory(state, id, 'daily', { month: report.month }).slice(1));
+    return `<details class="report-market">
+      <summary>Daily market closes</summary>
+      ${prices.some(series => series.some(point => point.reconstructed)) ? '<p>Missing closes were simulated from the saved prices.</p>' : ''}
+      <div class="report-market-table" role="region" aria-label="Daily market closing prices" tabindex="0">
+        <table class="price-table"><caption class="visually-hidden">Daily market closes for month ${report.month}</caption>
+          <thead><tr><th scope="col">Day</th>${ids.map(id => `<th scope="col">${investments[id].name}</th>`).join('')}</tr></thead>
+          <tbody>${prices[0].map(({ day }, index) => `<tr><th scope="row">${day}</th>
+            ${prices.map(series => `<td>${money(series[index].price)}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </details>`;
+  }
+
+  function openReport(report, current = false) {
+    const event = events[report.eventId];
+    const incident = incidents[report.incidentId];
+    const poolRepair = state.poolRepair?.month === report.month ? state.poolRepair : null;
+    const effect = report.cashEvent + report.businessEvent + report.investmentEvent;
+    let effectLabel = 'No effect on your finances this month.';
+    if (event.cash) effectLabel = `${signedMoney(report.cashEvent)} in cash`;
+    if (report.businessEvent) effectLabel = `${signedMoney(report.businessEvent)} in ${report.target ? businesses[report.target].name : 'business'} profit`;
+    if (report.investmentEvent) effectLabel = `${signedMoney(report.investmentEvent)} in ${investments.growth.name} value`;
+    const finalMonth = report.month === rules.months;
+    const score = Moneyverse.netGain(report.netWorth);
+    const failure = report.failure ? failureMessages[report.failure] : '';
+    const paidEarly = Moneyverse.earlyPaydayRepayments(state, report.month);
+    const balanceStatus = failure
+      ? `<section class="event-card cash-warning"><h3>Game over</h3><p>${failure}</p></section>`
+      : current && !finalMonth && report.liquidBalance < 0
+        ? `<section class="event-card cash-warning"><h3>Liquid balance warning</h3><p>${liquidShortfallWarning(report)}</p></section>`
+        : '';
+
+    openDialog({
+      title: `Month ${report.month} report`,
+      body: `${balanceStatus}${report.timedOut ? '<p class="timeout-note">Time ran out. The month closed automatically.</p>' : ''}
+        ${incident ? incidentCard(incident, report.incidentCost) : ''}
+        <section class="event-card"><p class="eyebrow">Economic event</p><h3>${event.title}</h3><p>${event.description}</p><strong class="${tone(effect)}">${effectLabel}</strong></section>
+        ${paidEarly.total ? `<section class="event-card"><h3>Payday loan repaid early</h3>
+          ${rows([['Paid at the Payday Counter', money(paidEarly.total)],
+            ...(paidEarly.interest ? [['Interest included', money(paidEarly.interest)]] : []),
+            ...(paidEarly.fee ? [['Fee included', money(paidEarly.fee)]] : [])])}
+        </section>` : ''}
+        <h3>Monthly breakdown</h3>
+        ${rows([['Regular income', signedMoney(rules.income), 'gain'],
+          ...(report.paydayRepayment ? [[report.paydayFee ? `Payday repayment from paycheck (${money(report.paydayFee)} fee included)` :
+            `Payday repayment from paycheck (${money(report.paydayInterest ?? 0)} interest included)`, signedMoney(-report.paydayRepayment), 'loss']] : []),
+          ['Living expenses', signedMoney(-report.livingExpenses), 'loss'],
+          ['Business profit', signedMoney(report.businessProfit), tone(report.businessProfit)], ['Cash from event', signedMoney(report.cashEvent), tone(report.cashEvent)],
+          ...(incident ? [['Surprise bill', signedMoney(-report.incidentCost), 'loss']] : []),
+          ...(poolRepair ? [['Pool phone repair', signedMoney(-poolRepair.cost), 'loss']] : []),
+          ...(report.cdPayout ? [['Matured CD payout to cash', signedMoney(report.cdPayout), 'gain']] : []),
+          ['Cash change from monthly activity', signedMoney(report.cashChange), tone(report.cashChange)],
+          ['Investment gain or loss', signedMoney(report.investmentChange), tone(report.investmentChange)],
+          ...(report.savingsInterest ? [['Interest added to savings', signedMoney(report.savingsInterest), 'gain']] : []),
+          ...(report.loanInterest ? [['Loan interest added to debt', money(report.loanInterest), 'loss']] : []),
+          ...(report.cdInterest ? [['Interest included in CD payout', signedMoney(report.cdInterest), 'gain']] : [])])}
+        ${report.returns.length ? `<ul class="returns">${report.returns.map(row => `<li>${investments[row.id].name}: <strong class="${tone(row.change)}">${rate(row.rate)} (${signedMoney(row.change)})</strong></li>`).join('')}</ul>` : ''}
+        ${reportMarketCloses(report)}
+        <div class="report-totals">${rows([...balanceSheetRows(report), ['Gain vs. starting $5,000', signedMoney(score), tone(score)]])}</div>`,
+      label: current ? (finalMonth || failure ? 'See final results' : `Continue to month ${report.month + 1}`) : 'Close report',
+      kind: current ? 'report' : 'info',
+      confirm: current ? () => {
+        commit(Moneyverse.continueGame(state));
+        render({ focus: true });
+      } : undefined,
+    });
+  }
+
+  function confirmTrade(type, id, amount) {
+    const offer = Moneyverse.quote(state, type, id, amount);
+    if (offer.error) return offer.error;
+    let detail = '';
+    if (type === 'buy-business') detail = state.month === rules.months
+      ? 'The business will count toward your final net worth. The game ends before it can earn profit.'
+      : `The business starts earning profit in month ${state.month + 1}.`;
+    if (type === 'upgrade-business') detail = 'The upgrade adds $150 to eligible monthly profit. Resale value stays the same.';
+    if (type === 'sell-business') detail = 'You receive the original purchase price. The business stops earning profit.';
+    if (type === 'sell-investment') detail = 'The full holding is converted to cash at its current value.';
+    if (type === 'buy-investment') detail = 'Your holding changes in value as simulated prices move every five seconds in town.';
+    if (type === 'deposit-savings') detail = 'The deposit moves cash to savings, where it can earn interest at the end of the month.';
+    if (type === 'withdraw-savings') detail = 'The withdrawal moves money from savings back into spendable cash.';
+    if (type === 'payday-advance') detail = `Interest accrues while you hold the loan. Any unpaid balance comes out of your paycheck when month ${state.month} closes.`;
+    if (type === 'repay-payday') detail = 'This pays off your payday loan in full without using an action.';
+    if (type === 'repay-loan') detail = 'The payment comes out of cash and reduces your previous bank balance.';
+    if (type === 'open-cd') {
+      const plan = certificates[id];
+      const due = Moneyverse.maturityMonth(state.month, plan);
+      detail = `Locked until the end of month ${due}. You’ll get back your deposit plus ${money(Moneyverse.interest(amount, plan.rate, plan.months))} in interest.`;
+    }
+
+    const interestAtDeadline = offer.advanceTime === undefined ? null : Moneyverse.paydayInterest(offer.debtAfter, offer.advanceTime);
+    openDialog({
+      title: offer.label,
+      body: `${detail ? `<p>${detail}</p>` : ''}${rows([
+        ['Cash change', signedMoney(offer.cashChange), tone(offer.cashChange)], ['Cash after trade', money(offer.cashAfter)],
+        ...(interestAtDeadline !== null
+          ? [['Interest at month end', money(interestAtDeadline), 'loss'],
+            ['Total at month end', money(offer.debtAfter + interestAtDeadline), 'loss']]
+          : offer.debtAfter !== undefined ? [['Remaining loan balance', money(offer.debtAfter)]] : []),
+        ['Actions left afterward', offer.actionsAfter],
+      ])}`,
+      label: type === 'repay-payday' ? 'Confirm repayment' : 'Confirm trade',
+      cancel: true,
+      confirm: () => {
+        const result = Moneyverse.trade(state, type, id, amount);
+        if (result.error) {
+          refreshService(result.error, true);
+          return;
+        }
+        commit(result.state);
+        notice = type === 'repay-payday' ? 'Payday loan repaid in full.'
+          : `${result.label}. ${state.actions} ${state.actions === 1 ? 'action' : 'actions'} left.`;
+        refreshHud();
+        refreshService(notice);
+        if (type === 'deposit-savings') {
+          service.querySelector('#amount-deposit-savings:enabled')?.focus();
+        }
+      },
+    });
+    return null;
+  }
+
+  function showInstructions() {
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    openDialog({
+      title: 'How to play',
+      body: `<ol class="instructions">
+        <li><strong>${touch ? 'Hold a direction button to move.' : 'Explore with WASD or the arrow keys.'}</strong> Walk up to a person or the Town Center sign and ${touch ? 'tap Interact' : 'press E'} when prompted. ${touch ? 'Tap Pause to pause while exploring.' : 'Press Esc to close a menu or pause while exploring.'}</li>
+        <li><strong>Start with $5,000.</strong> Visit the Business Owner to buy or manage businesses, the Banker to save or open a CD, and the Investment Advisor to trade.</li>
+        <li><strong>Explore beyond Downtown.</strong> Head east for the Payday Counter, Market Hall, and the Newsroom. Take the paths south to the Community Library and Pond Park.</li>
+        <li><strong>Use up to two actions each month.</strong> Banking, business, and investment transactions each cost one action. Visiting, talking, and checking balances are free.</li>
+        <li><strong>Build your portfolio.</strong> Own up to two businesses, which start earning the month after purchase. You can upgrade each once. At the Stock Exchange, invest $100 or more in stocks, a stock fund, or a bond fund. Quotes use real ticker symbols and simulated prices.</li>
+        <li><strong>You have ${timePerMonth} per month.</strong> The clock and prices pause during conversations, guides, and surprise bills. In town, prices update every five seconds. Each month has ${rules.daysPerMonth} trading days. The market closes each day after ${rules.monthSeconds / rules.daysPerMonth} seconds of active play. Time running out or choosing End month at the Town Center takes you to payday.</li>
+        <li><strong>Leave room for a surprise bill.</strong> One unexpected expense is charged to cash each month. You also earn ${money(rules.income)}, pay ${money(rules.expenses)} in living expenses, and get a random economic event.</li>
+        <li><strong>Track what you borrow.</strong> The HUD shows what you owe on a payday loan. Repay the current balance at the Payday Counter. If you advance to month end with a loan, your paycheck covers the full payoff.</li>
+        <li><strong>Watch your liquid balance.</strong> It adds your cash, investments, and withdrawable savings. Businesses and locked CDs count toward net worth. The run ends if liquid balance is below $0 at the end of two months in a row or net worth is $0 or less after any month.</li>
+        <li><strong>Finish ${rules.months} months.</strong> Your score is how much net worth you gained or lost compared with the starting $5,000.</li>
+      </ol>`,
+    });
+  }
+
+  function startGame() {
+    notice = '';
+    if (pauseDialog.open) pauseDialog.close();
+    commit(Moneyverse.newGame(MoneyverseTown.spawn));
+    screen = 'game';
+    render({ focus: true });
+  }
+
+  function restart() {
+    if (runEnded()) {
+      startGame();
+      return;
+    }
+    openDialog({
+      title: 'Start a new game?',
+      body: '<p>This replaces your current save and starts at month 1 with $5,000.</p>',
+      label: 'Start new game',
+      confirm: startGame,
+      cancel: true,
+    });
+  }
+
+  function goHome() {
+    if (!freezeRound(false)) return;
+    if (pauseDialog.open) pauseDialog.close();
+    screen = 'home';
+    render({ focus: true });
+  }
+
+  function handleAction(event) {
+    const button = event.target.closest('button[data-action]');
+    if (!button || syncRound()) return;
+    const { action, type, id, month } = button.dataset;
+    switch (action) {
+      case 'play':
+        if (!state) startGame();
+        else {
+          resumePlay();
+          screen = 'game';
+          render({ focus: true });
+        }
+        break;
+      case 'home':
+        goHome();
+        break;
+      case 'play-again':
+        startGame();
+        break;
+      case 'restart':
+        restart();
+        break;
+      case 'pause':
+        openPauseMenu();
+        break;
+      case 'resume':
+        resumePlay();
+        break;
+      case 'interact':
+        town?.interact();
+        break;
+      case 'service-menu':
+        showService(service.dataset.site, true);
+        break;
+      case 'close-service':
+        service.close();
+        break;
+      case 'market-asset':
+      case 'market-period':
+        updateMarketView(action, id);
+        break;
+      case 'buy-coffee':
+        buyCoffee();
+        break;
+      case 'trade':
+        confirmTrade(type, id);
+        break;
+      case 'max': {
+        const form = button.closest('form');
+        const available = Number(form.dataset.max);
+        form.elements.amount.value = (available / 100).toFixed(2);
+        form.querySelector('.form-error').textContent = '';
+        form.elements.amount.removeAttribute('aria-invalid');
+        form.elements.amount.focus();
+        break;
+      }
+      case 'end-month': {
+        const advance = Moneyverse.paydayBalance(state);
+        openDialog({
+          title: `End month ${state.month}?`,
+          body: `<p>Your monthly finances will settle, including any surprise bill that hasn’t arrived yet. The market will simulate the remaining trading days, which can change your investment values.${state.actions ? ' Any unused actions expire.' : ''}</p>
+            ${advance ? `<p>Your paycheck will automatically repay <strong>${money(advance.dueAtDeadline)}</strong> to the Payday Counter. To repay the current balance, visit the Payday Counter before ending the month.</p>` : ''}`,
+          label: `End month ${state.month}`,
+          cancel: true,
+          confirm: () => settleMonth(),
+        });
+        break;
+      }
+      case 'history':
+        openReport(state.reports[Number(month) - 1]);
+        break;
+    }
+  }
+
+  app.addEventListener('click', handleAction);
+  pauseDialog.addEventListener('click', handleAction);
+  service.addEventListener('click', handleAction);
+  service.addEventListener('close', () => {
+    resumeAfterInteraction();
+    if (!dialog.open && !incidentDialog.open) town?.focus();
+  });
+  dialog.addEventListener('close', resumeAfterInteraction);
+
+  service.addEventListener('change', event => {
+    if (event.target.id !== 'market-month') return;
+    marketMonth = event.target.value ? Number(event.target.value) : null;
+    redrawMarketView();
+    service.querySelector('#market-month').focus({ preventScroll: true });
+  });
+
+  service.addEventListener('submit', event => {
+    const form = event.target.closest('form[data-type]');
+    if (!form) return;
+    event.preventDefault();
+    if (syncRound()) return;
+    const input = form.elements.amount;
+    const value = input.value.trim();
+    const amount = /^\d+(?:\.\d{1,2})?$/.test(value) ? Math.round(Number(value) * 100) : NaN;
+    const error = confirmTrade(form.dataset.type, form.dataset.id, amount);
+    form.querySelector('.form-error').textContent = error ?? '';
+    if (error) {
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+    } else input.removeAttribute('aria-invalid');
+  });
+
+  dialog.addEventListener('cancel', event => {
+    if (modalKind === 'report') event.preventDefault();
+  });
+
+  pauseDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (dialog.open) dialog.close();
+    else resumePlay();
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !roundActive() || service.open || incidentDialog.open) return;
+    if (dialog.open && !pauseDialog.open) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (dialog.open) dialog.close();
+    else if (pauseDialog.open) resumePlay();
+    else openPauseMenu();
+  });
+
+  incidentDialog.addEventListener('close', () => {
+    resumeAfterInteraction();
+    if (!service.open && !dialog.open) town?.focus();
+  });
+
+  document.querySelector('#home').addEventListener('click', goHome);
+  document.querySelector('#how-to').addEventListener('click', showInstructions);
+  document.querySelector('#about').addEventListener('click', () => openDialog({
+    title: 'About MONEYVERSE',
+    body: '<p>MONEYVERSE is a financial RPG for middle school students. It began as a Nueva School Creative Project idea and is designed as an activity for an economics club.</p><p>Use the same starting budget each run to explore how business income, investment risk, and economic events shape your choices. All transactions take place in the game.</p>',
+  }));
+
+  render();
+  window.setInterval(syncRound, 200);
+  window.addEventListener('resize', paintMarketChart);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncRound(); });
+})();

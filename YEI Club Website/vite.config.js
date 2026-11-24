@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import { toNodeHandler } from 'better-auth/node';
+import { createAccountHandler } from './server/accounts.js';
 import react from '@vitejs/plugin-react';
 
 const gameDirectory = new URL('../MONEYVERSE Game/', import.meta.url);
@@ -52,4 +54,18 @@ function serveMoneyverse() {
   };
 }
 
-export default defineConfig({ plugins: [react(), serveMoneyverse()] });
+function serveAccounts(env) {
+  const handle = toNodeHandler(createAccountHandler(env));
+  function install(server) {
+    server.middlewares.use((request, response, next) => {
+      if (!request.url?.startsWith('/api/auth/')) return next();
+      request.headers['x-yei-client-ip'] = request.socket.remoteAddress || '127.0.0.1';
+      return handle(request, response);
+    });
+  }
+  return { name: 'yei-accounts', configureServer: install, configurePreviewServer: install };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), serveMoneyverse(), serveAccounts({ ...loadEnv(mode, process.cwd(), ''), ...process.env })],
+}));

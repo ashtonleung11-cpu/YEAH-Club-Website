@@ -1,0 +1,938 @@
+/* Game rules and financial calculations. All money is stored in cents. */
+const Moneyverse = (() => {
+  const rules = Object.freeze({
+    startCash: 500_000,
+    months: 12,
+    monthSeconds: 300,
+    daysPerMonth: 30,
+    actions: 2,
+    income: 50_000,
+    expenses: 40_000,
+    minimumInvestment: 10_000,
+    firstMarketPrice: 10_000,
+    marketTickMs: 5_000,
+    businessLimit: 2,
+    upgradeCost: 100_000,
+    upgradeProfit: 15_000,
+    savingsRate: 300,
+    minimumSavings: 100,
+    minimumWithdrawal: 1,
+    minimumCertificate: 10_000,
+  });
+
+  const businesses = {
+    cafe: { name: 'Café', price: 200_000, profit: 25_000, description: 'A neighborhood favorite. Its profits depend on how much customers spend.' },
+    store: { name: 'Online Store', price: 300_000, profit: 40_000, description: 'Sell to customers online. Watch for competition and changes in demand.' },
+    stand: { name: 'Market Stand', price: 120_000, profit: 15_000, description: 'Sell produce at Market Hall. A smaller purchase leaves more cash available for bills.' },
+  };
+
+  // Keep the original three IDs so older positions and price histories still load.
+  const investments = {
+    stable: { name: 'VTI', company: 'Vanguard Morningstar Total Stock Market ETF', type: 'Stock ETF', risk: 'Lower risk', volatility: 45 },
+    bond: { name: 'BND', company: 'Vanguard Total Bond Market ETF', type: 'Bond ETF', risk: 'Lower risk', volatility: 18 },
+    aapl: { name: 'AAPL', company: 'Apple', type: 'Stock', risk: 'Medium risk', volatility: 100 },
+    growth: { name: 'NVDA', company: 'NVIDIA', type: 'Stock', risk: 'High risk', volatility: 225 },
+    amd: { name: 'AMD', company: 'Advanced Micro Devices', type: 'Stock', risk: 'High risk', volatility: 300 },
+    tsla: { name: 'TSLA', company: 'Tesla', type: 'Stock', risk: 'Very high risk', volatility: 425 },
+    mrna: { name: 'MRNA', company: 'Moderna', type: 'Stock', risk: 'Very high risk', volatility: 550 },
+  };
+  const investmentIds = Object.keys(investments);
+  const minimumMarketPrice = 100;
+  const maximumMarketPrice = 10_000_000;
+
+  const coffee = Object.freeze({ price: 1_000, seconds: 30, speed: 2 });
+
+  const certificates = {
+    cd3: { name: '3-month CD', months: 3, rate: 600 },
+    cd6: { name: '6-month CD', months: 6, rate: 800 },
+  };
+
+  const payday = Object.freeze({ amounts: Object.freeze([10_000, 20_000, 30_000]), monthlyInterestPercent: 10 });
+  const previousLoanAnnualRate = 1_200;
+
+  const incidents = {
+    car: { title: 'Car accident', description: 'A fender bender leaves you with a repair bill.', cost: 20_000 },
+    illness: { title: 'Sudden illness', description: 'You need a clinic visit and medicine.', cost: 9_000 },
+    pipe: { title: 'Burst pipe', description: 'A leak at home needs an emergency plumber.', cost: 14_000 },
+    travel: { title: 'Emergency trip', description: 'You have to book a last-minute trip to help family.', cost: 11_000 },
+    phone: { title: 'Broken phone', description: 'Your phone stops working and needs a repair.', cost: 7_500 },
+    keys: { title: 'Lost keys', description: 'A locksmith has to replace your keys.', cost: 4_500 },
+  };
+
+  const poolIncident = {
+    title: 'Phone dropped in the pool',
+    description: 'Your phone slips out of your pocket as you step into the water. It needs a repair.',
+    cost: 7_500,
+  };
+
+  const events = {
+    boom: { title: 'Economic Boom', description: 'Customers are spending more. Businesses that earn profit this month get a 50% boost.', profitFactor: 1.5 },
+    recession: { title: 'Recession', description: 'Customers cut back. Businesses that earn profit this month bring in 50% less.', profitFactor: 0.5 },
+    expense: { title: 'Unexpected Expense', description: 'An unexpected bill costs you $400.', cash: -40_000 },
+    bonus: { title: 'Surprise Bonus', description: 'A surprise bonus adds $300 to your cash.', cash: 30_000 },
+    viral: { title: 'Viral Business', description: 'One business that is already earning profit gets a $500 boost.', businessBonus: 50_000 },
+    competitor: { title: 'New Competitor', description: 'A rival takes up to $150 of one eligible business’s profit this month.', businessBonus: -15_000 },
+    crash: { title: 'Market Crash', description: 'A simulated sell-off pushes NVDA’s closing price down.', growthAdjustment: -1500 },
+    rally: { title: 'Market Rally', description: 'A simulated rally lifts NVDA’s closing price.', growthAdjustment: 500 },
+    repair: { title: 'Equipment Repair', description: 'A repair bill costs you $250.', cash: -25_000 },
+    opportunity: { title: 'Special Opportunity', description: 'A one-time opportunity adds $200 to your cash.', cash: 20_000 },
+  };
+
+  const saveKey = 'moneyverse-game-v1';
+  const failureMessages = {
+    'net-worth': 'Your net worth reached $0 or less at the end of the month.',
+    'liquid-shortfall': 'Your liquid balance was below $0 at the end of two months in a row.',
+  };
+
+  function newGame(player = null, now = Date.now(), random = Math.random) {
+    return startClock({
+      version: 1,
+      phase: 'playing',
+      player,
+      month: 1,
+      cash: rules.startCash,
+      debt: 0,
+      paydayFee: 0,
+      paydayTimeAtBorrow: null,
+      actions: rules.actions,
+      owned: {},
+      holdings: Object.fromEntries(investmentIds.map(id => [id, 0])),
+      discoveries: [],
+      poolRepair: null,
+      savings: 0,
+      deposits: [],
+      transactions: [],
+      reports: [],
+    }, now, random);
+  }
+
+  function startClock(state, now = Date.now(), random = Math.random) {
+    if (state.phase !== 'playing' || state.clock) return state;
+    const ids = Object.keys(incidents);
+    const durationMs = rules.monthSeconds * 1000;
+    return {
+      ...state,
+      market: startMarket(state),
+      clock: {
+        durationMs,
+        deadline: now + durationMs,
+        incidentAt: now + roll(random, 60, 180) * 1000,
+        incidentId: ids[roll(random, 0, ids.length - 1)],
+        charged: false,
+      },
+    };
+  }
+
+  function isManuallyPaused(state) {
+    return state.clock?.pausedAt !== undefined && !state.clock.interactionPause;
+  }
+
+  function pauseGame(state, now = Date.now(), { interaction = false, random = Math.random } = {}) {
+    const clock = state.clock;
+    if (state.phase !== 'playing' || !clock || clock.pausedAt !== undefined || now >= clock.deadline) return state;
+    const updated = advanceMarket(state, { now, random });
+    return {
+      ...updated,
+      clock: { ...clock, pausedAt: now, ...(interaction ? { interactionPause: true } : {}) },
+    };
+  }
+
+  function resumeGame(state, now = Date.now()) {
+    if (state.phase !== 'playing' || state.clock?.pausedAt === undefined) return state;
+    const { pausedAt, interactionPause, ...clock } = state.clock;
+    const pausedFor = Math.max(0, now - pausedAt);
+    clock.deadline += pausedFor;
+    clock.incidentAt += pausedFor;
+    if (clock.coffeeEndsAt !== undefined) clock.coffeeEndsAt += pausedFor;
+    return { ...state, clock };
+  }
+
+  function coffeeTimeLeft(state, now = Date.now()) {
+    const clock = state.clock;
+    if (state.phase !== 'playing' || clock?.coffeeEndsAt === undefined) return 0;
+    return Math.max(0, clock.coffeeEndsAt - (clock.pausedAt ?? now));
+  }
+
+  function chargeIncident(state) {
+    if (state.phase !== 'playing' || !state.clock || state.clock.charged || state.clock.pausedAt !== undefined) return state;
+    const incidentCost = incidents[state.clock.incidentId].cost;
+    return {
+      ...state,
+      clock: { ...state.clock, charged: true, incidentCost },
+      cash: state.cash - incidentCost,
+    };
+  }
+
+  function chargePoolRepair(state) {
+    if (state.phase !== 'playing' || !state.clock || state.clock.pausedAt !== undefined || state.poolRepair) return state;
+    return {
+      ...state,
+      poolRepair: { month: state.month, cost: poolIncident.cost },
+      cash: state.cash - poolIncident.cost,
+    };
+  }
+
+  function liquidBalance({ cash, investmentValue = 0, savings = 0 }) {
+    return cash + investmentValue + savings;
+  }
+
+  function totals(state, now = Date.now()) {
+    const businessValue = Object.keys(state.owned).reduce((sum, id) => sum + businesses[id].price, 0);
+    const investmentValue = Object.values(state.holdings).reduce((sum, value) => sum + value, 0);
+    const cdValue = state.deposits.reduce((sum, deposit) => sum + deposit.principal, 0);
+    const available = liquidBalance({ cash: state.cash, investmentValue, savings: state.savings });
+    const debt = paydayBalance(state, now)?.total ?? state.debt;
+    return {
+      cash: state.cash,
+      businessValue,
+      investmentValue,
+      savings: state.savings,
+      cdValue,
+      bankValue: state.savings + cdValue,
+      liquidBalance: available,
+      debt,
+      netWorth: available + businessValue + cdValue - debt,
+    };
+  }
+
+  function netGain(netWorth) {
+    return netWorth - rules.startCash;
+  }
+
+  function monthDurationMs(clock) {
+    return clock?.durationMs ?? rules.monthSeconds * 1000;
+  }
+
+  function elapsedMonthMs(clock, now) {
+    const remaining = Math.max(0, clock.deadline - (clock.pausedAt ?? now));
+    return Math.max(0, monthDurationMs(clock) - remaining);
+  }
+
+  function completedMarketDays(clock, now) {
+    if (!clock) return 0;
+    return Math.floor(elapsedMonthMs(clock, now) * rules.daysPerMonth / monthDurationMs(clock));
+  }
+
+  function marketDay(state, now = Date.now()) {
+    return Math.min(rules.daysPerMonth, completedMarketDays(state.clock, now) + 1);
+  }
+
+  function elapsedMarketTicks(clock, now) {
+    return Math.floor(elapsedMonthMs(clock, now) / rules.marketTickMs);
+  }
+
+  function openingQuote(id, previousReport) {
+    return priceWithMove(previousReport?.market?.[id]?.price ?? rules.firstMarketPrice, 0);
+  }
+
+  function startMarket(state, tick = 0) {
+    const previous = state.reports.at(-1);
+    const prices = Object.fromEntries(investmentIds.map(id => [id, openingQuote(id, previous)]));
+    return { samples: [{ tick, prices }], gains: {} };
+  }
+
+  function marketPrices(state) {
+    return (state.market ?? startMarket(state)).samples.at(-1).prices;
+  }
+
+  function priceRate(previous, current) {
+    return Math.round((current / previous - 1) * 10_000);
+  }
+
+  function priceWithMove(price, move) {
+    return Math.max(minimumMarketPrice, Math.min(maximumMarketPrice, Math.round(price * (1 + move / 10_000))));
+  }
+
+  function tickPrice(price, move) {
+    const next = priceWithMove(price, move);
+    if (next !== price) return next;
+    // Cent rounding and the price floor can otherwise make a scheduled tick invisible.
+    return price === maximumMarketPrice || (price > minimumMarketPrice && move < 0) ? price - 1 : price + 1;
+  }
+
+  function repriceHolding(holdings, gains, id, from, to) {
+    const value = holdings[id];
+    if (value <= 0) return 0;
+    const next = Math.round(value * (to / from));
+    const change = next - value;
+    holdings[id] = next;
+    gains[id] = (gains[id] ?? 0) + change;
+    return change;
+  }
+
+  function advanceMarket(state, { now = Date.now(), random = Math.random } = {}) {
+    if (state.phase !== 'playing' || !state.clock) return state;
+    const target = elapsedMarketTicks(state.clock, now);
+    const market = state.market ?? startMarket(state, target);
+    const last = market.samples.at(-1);
+    if (target <= last.tick) return state.market ? state : { ...state, market };
+
+    const samples = [...market.samples];
+    const holdings = { ...state.holdings };
+    const gains = { ...market.gains };
+    let prices = last.prices;
+    for (let tick = last.tick + 1; tick <= target; tick++) {
+      const next = {};
+      for (const id of investmentIds) {
+        const { volatility } = investments[id];
+        next[id] = tickPrice(prices[id], roll(random, -volatility, volatility));
+        repriceHolding(holdings, gains, id, prices[id], next[id]);
+      }
+      prices = next;
+      samples.push({ tick, prices });
+    }
+    return { ...state, holdings, market: { samples, gains } };
+  }
+
+  function seededRandom(seed) {
+    let value = seed;
+    return () => {
+      value = (Math.imul(value, 1_664_525) + 1_013_904_223) >>> 0;
+      return value / 0x100000000;
+    };
+  }
+
+  function marketSeed(id) {
+    return [...investments[id].name].reduce((hash, character) => Math.imul(hash, 31) + character.charCodeAt(0), 0);
+  }
+
+  function simulatedMarketCloses(id) {
+    const asset = investments[id];
+    const assetRandom = seededRandom(marketSeed(id));
+    const marketRandom = seededRandom(219);
+    const assetDrift = roll(assetRandom, -80, 100);
+    const assetSwing = asset.volatility * 4;
+    const marketWeight = asset.type === 'Bond ETF' ? 0.2 : 1;
+    const phases = [
+      { months: 12, trend: 80, swing: 260 },
+      { months: 6, trend: -270, swing: 320 },
+      { months: 8, trend: 210, swing: 280 },
+      { months: 10, trend: 70, swing: 240 },
+    ];
+    // Rates are in basis points. Each asset shares a market cycle and has its own noise.
+    const moves = phases.flatMap(({ months, trend, swing }) => Array.from({ length: months }, () => {
+      const marketMove = trend + roll(marketRandom, -swing, swing);
+      return (marketMove + assetDrift) * marketWeight + roll(assetRandom, -assetSwing, assetSwing);
+    }));
+
+    // Work backward from the opening quote so the simulated history joins the game at that price.
+    const closes = [rules.firstMarketPrice];
+    for (const move of moves.reverse()) {
+      closes.push(priceWithMove(closes.at(-1) / (1 + move / 10_000), 0));
+    }
+    return closes.reverse().map((price, index, prices) => ({
+      month: index - moves.length,
+      price,
+      rate: index ? priceRate(prices[index - 1], price) : null,
+    }));
+  }
+
+  function recordedDailyCloses(state, days) {
+    const { samples } = state.market ?? startMarket(state);
+    const duration = monthDurationMs(state.clock);
+    const firstTick = samples[0].tick;
+    const lastTick = samples.at(-1).tick;
+    const closes = [];
+    for (let day = 1; day <= days; day++) {
+      const tick = Math.floor(day * duration / (rules.daysPerMonth * rules.marketTickMs));
+      if (tick > lastTick) break;
+      closes.push(samples[tick - firstTick]?.prices ?? null);
+    }
+    return closes;
+  }
+
+  function reconstructDailyPrices(id, month, opening, closing, days) {
+    const random = seededRandom(marketSeed(id) + month * 28_933);
+    const { volatility } = investments[id];
+    const noise = [0];
+    for (let day = 1; day <= days; day++) {
+      noise.push(noise.at(-1) + roll(random, -volatility, volatility) / 10_000);
+    }
+    // Anchor the reconstructed path to the next recorded price.
+    const lastOffset = noise.at(-1);
+    return noise.slice(1).map((offset, index) => {
+      const fraction = (index + 1) / days;
+      const trend = opening * (closing / opening) ** fraction;
+      return priceWithMove(trend * Math.exp(offset - fraction * lastOffset), 0);
+    });
+  }
+
+  function dailyPriceHistory(state, id, month, now) {
+    const report = state.reports[month - 1];
+    if (report ? !report.market?.[id] : month !== state.month) return [];
+
+    const opening = openingQuote(id, state.reports[month - 2]);
+    const closes = report
+      ? (report.dailyCloses?.map(prices => prices?.[id] ?? null) ??
+        [...Array(rules.daysPerMonth - 1).fill(null), report.market[id].price])
+      : recordedDailyCloses(state, completedMarketDays(state.clock, now)).map(prices => prices?.[id] ?? null);
+
+    const firstRecorded = closes.findIndex(price => price !== null);
+    const missing = firstRecorded < 0 ? closes.length : firstRecorded;
+    const anchor = firstRecorded < 0 ? (state.market?.samples[0].prices[id] ?? opening) : closes[firstRecorded];
+    const reconstructed = missing
+      ? reconstructDailyPrices(id, month, opening, anchor, missing + Number(firstRecorded >= 0)).slice(0, missing)
+      : [];
+    return [opening, ...reconstructed, ...closes.slice(missing)].map((price, day, prices) => ({
+      day,
+      price,
+      rate: day ? priceRate(prices[day - 1], price) : null,
+      reconstructed: day > 0 && day <= missing,
+    }));
+  }
+
+  function priceHistory(state, id, period = 'closes', { month = state.month, now = Date.now() } = {}) {
+    if (period === 'daily') return dailyPriceHistory(state, id, month, now);
+    if (period === 'current') {
+      const { samples } = state.market ?? startMarket(state);
+      return samples.map(({ tick, prices }, index) => ({
+        time: tick * rules.marketTickMs / 1000,
+        price: prices[id],
+        rate: index ? priceRate(samples[index - 1].prices[id], prices[id]) : null,
+      }));
+    }
+
+    const closes = state.reports.flatMap(report => report.market?.[id]
+      ? [{ month: report.month, ...report.market[id] }]
+      : []);
+    return [...simulatedMarketCloses(id), ...closes];
+  }
+
+  function eligibleBusinesses(state) {
+    return Object.entries(state.owned).flatMap(([id, owned]) => {
+      if (owned.purchaseMonth >= state.month) return [];
+      const profit = businesses[id].profit + (owned.upgraded ? rules.upgradeProfit : 0);
+      return [{ id, profit }];
+    });
+  }
+
+  function quote(state, type, id, amount, now = Date.now()) {
+    if (state.phase !== 'playing') return { error: 'Finish the monthly report before trading.' };
+    if (isManuallyPaused(state)) return { error: 'Resume the game before trading.' };
+    now = state.clock?.pausedAt ?? now;
+    const buyingCoffee = type === 'buy-coffee' && id === 'coffee';
+    const repayingPayday = type === 'repay-payday' && id === 'advance';
+    const usesAction = !buyingCoffee && !repayingPayday;
+    if (usesAction && state.actions < 1) return { error: 'You’ve used both actions this month.' };
+    const business = Object.hasOwn(businesses, id) ? businesses[id] : null;
+    const investment = Object.hasOwn(investments, id) ? investments[id] : null;
+    const owned = Object.hasOwn(state.owned, id) ? state.owned[id] : null;
+    const certificate = Object.hasOwn(certificates, id) ? certificates[id] : null;
+    let label;
+    let cashChange;
+    let debtAfter;
+    let advanceTime;
+    let paydayPayment;
+
+    if (buyingCoffee) {
+      if (!state.clock || now >= state.clock.deadline) return { error: 'The month has ended.' };
+      if (coffeeTimeLeft(state, now) > 0) return { error: 'Wait for your current coffee boost to wear off.' };
+      label = 'Buy coffee';
+      cashChange = -coffee.price;
+    } else if (type === 'buy-business' && business) {
+      if (owned) return { error: 'You already own this business.' };
+      if (Object.keys(state.owned).length >= rules.businessLimit) return { error: 'You can own up to two businesses.' };
+      label = `Buy ${business.name}`;
+      cashChange = -business.price;
+    } else if (type === 'upgrade-business' && business) {
+      if (!owned || owned.upgraded) return { error: 'This business has no upgrade available.' };
+      label = `Upgrade ${business.name}`;
+      cashChange = -rules.upgradeCost;
+    } else if (type === 'sell-business' && business) {
+      if (!owned) return { error: 'You don’t own this business.' };
+      label = `Sell ${business.name}`;
+      cashChange = business.price;
+    } else if (type === 'buy-investment' && investment) {
+      if (!Number.isSafeInteger(amount) || amount < rules.minimumInvestment) return { error: 'Enter at least $100 (up to two decimal places).' };
+      label = `Buy ${investment.name}`;
+      cashChange = -amount;
+    } else if (type === 'sell-investment' && investment) {
+      if (state.holdings[id] <= 0) return { error: 'You don’t hold this investment.' };
+      label = `Sell ${investment.name}`;
+      cashChange = state.holdings[id];
+    } else if ((type === 'deposit-savings' || type === 'withdraw-savings') && id === 'savings') {
+      const withdrawing = type === 'withdraw-savings';
+      const minimum = withdrawing ? rules.minimumWithdrawal : rules.minimumSavings;
+      if (!Number.isSafeInteger(amount) || amount < minimum) return { error: withdrawing ? 'Enter a positive amount (up to two decimal places).' : 'Enter at least $1 (up to two decimal places).' };
+      if (withdrawing && amount > state.savings) return { error: 'You don’t have that much in savings.' };
+      label = withdrawing ? 'Withdraw from savings' : 'Deposit into savings';
+      cashChange = withdrawing ? amount : -amount;
+    } else if (type === 'open-cd' && certificate) {
+      if (maturityMonth(state.month, certificate) > rules.months) return { error: 'This CD would mature after the game ends.' };
+      if (!Number.isSafeInteger(amount) || amount < rules.minimumCertificate) return { error: 'Enter at least $100 (up to two decimal places).' };
+      label = `Open a ${certificate.name}`;
+      cashChange = -amount;
+    } else if (type === 'payday-advance') {
+      if (!state.clock || now >= state.clock.deadline) return { error: 'The month has ended.' };
+      if (state.debt > 0) return { error: 'An outstanding balance must be cleared before taking another advance.' };
+      const principal = Number(id);
+      if (!payday.amounts.includes(principal) || String(principal) !== id) return { error: 'Choose one of the listed advances.' };
+      advanceTime = remainingLoanTime(state.clock, now);
+      label = 'Take a payday advance';
+      cashChange = principal;
+      debtAfter = principal;
+    } else if (repayingPayday) {
+      if (!state.clock || now >= state.clock.deadline) return { error: 'The month has ended.' };
+      paydayPayment = paydayBalance(state, now);
+      if (!paydayPayment) return { error: 'There’s no payday loan to repay.' };
+      label = 'Repay payday loan';
+      cashChange = -paydayPayment.total;
+      debtAfter = 0;
+    } else if (type === 'repay-loan' && id === 'loan') {
+      // Earlier saves can still repay an existing bank loan at the payday counter.
+      if (!state.clock || now >= state.clock.deadline) return { error: 'The month has ended.' };
+      if (state.debt <= 0 || state.paydayFee || state.paydayTimeAtBorrow != null) return { error: 'There is no previous bank balance to repay.' };
+      if (!Number.isSafeInteger(amount) || amount < 1) return { error: 'Enter a positive amount with up to two decimal places.' };
+      if (amount > state.debt) return { error: 'Enter an amount no larger than your outstanding balance.' };
+      label = 'Repay previous bank balance';
+      cashChange = -amount;
+      debtAfter = state.debt - amount;
+    } else {
+      return { error: 'This transaction is unavailable.' };
+    }
+
+    if (cashChange < 0 && state.cash < -cashChange) return { error: 'You don’t have enough cash.' };
+    return {
+      label, cashChange, cashAfter: state.cash + cashChange, actionsAfter: state.actions - Number(usesAction),
+      ...(debtAfter !== undefined ? { debtAfter } : {}),
+      ...(advanceTime !== undefined ? { advanceTime } : {}),
+      ...(paydayPayment ? { paydayPayment } : {}),
+    };
+  }
+
+  function remainingLoanTime(clock, now) {
+    return Math.max(0, Math.min(rules.monthSeconds * 1000, clock.deadline - (clock.pausedAt ?? now)));
+  }
+
+  function paydayInterest(principal, elapsedMs) {
+    const monthsHeld = elapsedMs / (rules.monthSeconds * 1000);
+    const growth = Math.expm1(Math.log1p(payday.monthlyInterestPercent / 100) * monthsHeld);
+    return Math.round(principal * growth);
+  }
+
+  function paydayBalance(state, now = Date.now()) {
+    if (state.paydayFee > 0) {
+      return { principal: state.debt - state.paydayFee, fee: state.paydayFee, interest: 0,
+        total: state.debt, dueAtDeadline: state.debt };
+    }
+    if (state.paydayTimeAtBorrow == null) return null;
+
+    const principal = state.debt;
+    const elapsed = Math.max(0, state.paydayTimeAtBorrow - remainingLoanTime(state.clock, now));
+    const accrued = paydayInterest(principal, elapsed);
+    return {
+      principal, fee: 0, interest: accrued, total: principal + accrued,
+      dueAtDeadline: principal + paydayInterest(principal, state.paydayTimeAtBorrow),
+    };
+  }
+
+  function earlyPaydayRepayments(state, month) {
+    const paid = { total: 0, interest: 0, fee: 0 };
+    for (const payment of state.transactions) {
+      if (payment.type !== 'repay-payday' || (month !== undefined && payment.month !== month)) continue;
+      paid.total -= payment.cashChange;
+      paid.interest += payment.paydayInterest;
+      paid.fee += payment.paydayFee;
+    }
+    return paid;
+  }
+
+  function maturityMonth(month, certificate) {
+    return month + certificate.months - 1;
+  }
+
+  function interest(principal, annualRate, months = 1) {
+    return Math.round(principal * annualRate * months / 120_000);
+  }
+
+  function transactionLabel({ type, id }) {
+    switch (type) {
+      case 'buy-business': return `Bought ${businesses[id].name}`;
+      case 'sell-business': return `Sold ${businesses[id].name}`;
+      case 'upgrade-business': return `Upgraded ${businesses[id].name}`;
+      case 'buy-investment': return `Bought ${investments[id].name}`;
+      case 'sell-investment': return `Sold ${investments[id].name}`;
+      case 'deposit-savings': return 'Deposited into savings';
+      case 'withdraw-savings': return 'Withdrew from savings';
+      case 'open-cd': return `Opened a ${certificates[id].name}`;
+      case 'payday-advance': return 'Received payday advance';
+      case 'repay-payday': return 'Repaid payday loan early';
+      case 'borrow-loan': return 'Borrowed from the bank';
+      case 'repay-loan': return 'Repaid bank loan';
+      case 'buy-coffee': return 'Bought coffee';
+    }
+  }
+
+  function trade(state, type, id, amount, now = Date.now()) {
+    now = state.clock?.pausedAt ?? now;
+    const offer = quote(state, type, id, amount, now);
+    if (offer.error) return { error: offer.error };
+    const owned = { ...state.owned };
+    const holdings = { ...state.holdings };
+    let savings = state.savings;
+    let deposits = state.deposits;
+    let clock = state.clock;
+    let discoveries = state.discoveries;
+
+    switch (type) {
+      case 'buy-business':
+        owned[id] = { purchaseMonth: state.month, upgraded: false };
+        break;
+      case 'upgrade-business':
+        owned[id] = { ...owned[id], upgraded: true };
+        break;
+      case 'sell-business':
+        delete owned[id];
+        break;
+      case 'buy-investment':
+        holdings[id] += amount;
+        break;
+      case 'sell-investment':
+        holdings[id] = 0;
+        break;
+      case 'deposit-savings':
+      case 'withdraw-savings':
+        savings -= offer.cashChange;
+        break;
+      case 'open-cd':
+        deposits = [...deposits, { id, principal: amount, due: maturityMonth(state.month, certificates[id]) }];
+        break;
+      case 'buy-coffee':
+        clock = { ...clock, coffeeEndsAt: Math.min(clock.deadline, now + coffee.seconds * 1000) };
+        if (!discoveries.includes(id)) discoveries = [...discoveries, id];
+        break;
+    }
+
+    const repayment = offer.paydayPayment;
+    const transaction = {
+      month: state.month, type, id, cashChange: offer.cashChange,
+      ...(repayment ? { paydayInterest: repayment.interest, paydayFee: repayment.fee } : {}),
+    };
+    return {
+      label: transactionLabel(transaction),
+      state: {
+        ...state,
+        cash: offer.cashAfter,
+        debt: offer.debtAfter ?? state.debt,
+        paydayFee: repayment ? 0 : state.paydayFee,
+        paydayTimeAtBorrow: repayment ? null : offer.advanceTime ?? state.paydayTimeAtBorrow,
+        actions: offer.actionsAfter,
+        owned,
+        holdings,
+        savings,
+        deposits,
+        clock,
+        discoveries,
+        transactions: [...state.transactions, transaction],
+      },
+    };
+  }
+
+  function roll(random, min, max) {
+    return min + Math.floor(random() * (max - min + 1));
+  }
+
+  function hasConsecutiveLiquidShortfalls(balance, previous) {
+    return balance.liquidBalance < 0 && previous?.liquidBalance < 0;
+  }
+
+  function endMonth(state, { random = Math.random, timedOut = false, now = Date.now() } = {}) {
+    if (state.phase !== 'playing' || isManuallyPaused(state)) return state;
+    state = startClock(state, now, random);
+    now = timedOut ? state.clock.deadline : (state.clock.pausedAt ?? now);
+    state = advanceMarket(state, { now, random });
+    state = chargeIncident(resumeGame(state, now));
+    const { incidentId, incidentCost } = state.clock;
+    const poolRepairCost = state.poolRepair?.month === state.month ? state.poolRepair.cost : 0;
+    const surpriseCosts = incidentCost + poolRepairCost;
+
+    const eventIds = Object.keys(events);
+    const eventId = eventIds[roll(random, 0, eventIds.length - 1)];
+    const event = events[eventId];
+    const eligible = eligibleBusinesses(state);
+    const target = event.businessBonus && eligible.length
+      ? eligible[roll(random, 0, eligible.length - 1)].id
+      : null;
+
+    const profits = eligible.map(({ id, profit: base }) => {
+      const bonus = id === target ? event.businessBonus : 0;
+      const profit = Math.max(0, Math.round(base * (event.profitFactor ?? 1)) + bonus);
+      return { id, profit, eventChange: profit - base };
+    });
+    const businessProfit = profits.reduce((sum, row) => sum + row.profit, 0);
+    const businessEvent = profits.reduce((sum, row) => sum + row.eventChange, 0);
+
+    // Ending the month advances the market and any unpaid payday loan to the deadline.
+    const closingTime = state.clock.deadline;
+    state = advanceMarket(state, { now: closingTime, random });
+    const previous = state.reports.at(-1);
+    const holdings = { ...state.holdings };
+    const gains = { ...state.market.gains };
+    const gainsBeforeClose = Object.values(gains).reduce((sum, change) => sum + change, 0);
+    const prices = marketPrices(state);
+    const closing = { ...prices };
+    let investmentEvent = 0;
+    if (event.growthAdjustment) {
+      closing.growth = priceWithMove(prices.growth, event.growthAdjustment);
+      investmentEvent = repriceHolding(holdings, gains, 'growth', prices.growth, closing.growth);
+    }
+    const dailyCloses = recordedDailyCloses(state, rules.daysPerMonth);
+    dailyCloses[rules.daysPerMonth - 1] = closing;
+    const opening = state.market.samples[0].prices;
+    const market = Object.fromEntries(investmentIds.map(id => [
+      id, { price: closing[id], rate: priceRate(opening[id], closing[id]) },
+    ]));
+    const returns = Object.entries(gains).map(([id, change]) => ({
+      id, rate: market[id].rate, change, eventChange: id === 'growth' ? investmentEvent : 0,
+    }));
+    const investmentChange = gainsBeforeClose + investmentEvent;
+    const cashEvent = event.cash ?? 0;
+    const savingsInterest = interest(state.savings, rules.savingsRate);
+    const advance = paydayBalance(state, closingTime);
+    const paydayRepayment = advance?.total ?? 0;
+    const earlyPaydayInterest = earlyPaydayRepayments(state, state.month).interest;
+    const previousLoanBalance = advance ? 0 : state.debt;
+    const loanInterest = interest(previousLoanBalance, previousLoanAnnualRate);
+    const matured = state.deposits.filter(deposit => deposit.due === state.month);
+    const cdInterest = matured.reduce((sum, deposit) => {
+      const { rate, months } = certificates[deposit.id];
+      return sum + interest(deposit.principal, rate, months);
+    }, 0);
+    const cdPayout = matured.reduce((sum, deposit) => sum + deposit.principal, cdInterest);
+    const settlement = rules.income - paydayRepayment - rules.expenses + businessProfit + cashEvent + cdPayout;
+    const updated = {
+      ...state,
+      cash: state.cash + settlement,
+      debt: previousLoanBalance + loanInterest,
+      paydayFee: 0,
+      paydayTimeAtBorrow: null,
+      holdings,
+      savings: state.savings + savingsInterest,
+      deposits: state.deposits.filter(deposit => deposit.due > state.month),
+      phase: 'report',
+    };
+    const balance = totals(updated);
+    const failure = balance.netWorth <= 0 ? 'net-worth'
+      : hasConsecutiveLiquidShortfalls(balance, previous) ? 'liquid-shortfall' : null;
+    const report = {
+      month: state.month,
+      eventId,
+      target,
+      before: totals(state, closingTime).netWorth + surpriseCosts - gainsBeforeClose + (advance?.interest ?? 0) + earlyPaydayInterest,
+      ...balance,
+      failure,
+      cashChange: settlement - surpriseCosts,
+      livingExpenses: rules.expenses,
+      cashEvent,
+      incidentId,
+      incidentCost,
+      savingsInterest,
+      loanInterest,
+      paydayRepayment,
+      paydayFee: advance?.fee ?? 0,
+      paydayInterest: advance?.interest ?? 0,
+      cdInterest,
+      cdPayout,
+      timedOut,
+      profits,
+      businessProfit,
+      businessEvent,
+      market,
+      dailyCloses,
+      returns,
+      investmentChange,
+      investmentEvent,
+    };
+    return { ...updated, reports: [...state.reports, report] };
+  }
+
+  function continueGame(state, now = Date.now(), random = Math.random) {
+    if (state.phase !== 'report') return state;
+    if (state.reports.at(-1).failure) return { ...state, phase: 'failed' };
+    if (state.month === rules.months) return { ...state, phase: 'finished' };
+    return startClock({ ...state, month: state.month + 1, actions: rules.actions, phase: 'playing', clock: null }, now, random);
+  }
+
+  function results(state) {
+    const balance = totals(state);
+    const businessProfit = state.reports.reduce((sum, report) => sum + report.businessProfit, 0);
+    const investmentChange = state.reports.reduce((sum, report) => sum + report.investmentChange, 0);
+    const bankInterest = state.reports.reduce((sum, report) => sum + (report.savingsInterest ?? 0) + (report.cdInterest ?? 0), 0);
+    const loanInterest = state.reports.reduce((sum, report) => sum + (report.loanInterest ?? 0), 0);
+    const earlyPayments = earlyPaydayRepayments(state);
+    const paydayInterestPaid = state.reports.reduce((sum, report) => sum + (report.paydayInterest ?? 0), earlyPayments.interest);
+    const paydayFees = state.reports.reduce((sum, report) => sum + (report.paydayFee ?? 0), earlyPayments.fee);
+    const surpriseCosts = state.reports.reduce((sum, report) => sum + (report.incidentCost ?? 0), state.poolRepair?.cost ?? 0);
+    const failure = state.reports.at(-1)?.failure ?? null;
+    const recovered = state.reports.some(report => report.before - report.netWorth >= 35_000 && balance.netWorth >= report.before);
+    const achievements = [];
+    if (netGain(balance.netWorth) >= 350_000) achievements.push('Wealth Builder');
+    if (businessProfit >= 200_000) achievements.push('Business Tycoon');
+    if (investmentChange >= 50_000) achievements.push('Investment Genius');
+    if (recovered) achievements.push('Comeback Champion');
+    if (balance.netWorth > 0 && balance.debt === 0) achievements.push('Risk Manager');
+    return {
+      ...balance, businessProfit, investmentChange, bankInterest, loanInterest, paydayInterestPaid, paydayFees, surpriseCosts, failure,
+      businessCount: Object.keys(state.owned).length, achievements: failure ? [] : achievements,
+    };
+  }
+
+  function validTransaction(item) {
+    if (!item || !Number.isSafeInteger(item.cashChange) || !Number.isInteger(item.month)) return false;
+    if (['buy-business', 'sell-business', 'upgrade-business'].includes(item.type)) return Object.hasOwn(businesses, item.id);
+    if (['buy-investment', 'sell-investment'].includes(item.type)) return Object.hasOwn(investments, item.id);
+    if (['deposit-savings', 'withdraw-savings'].includes(item.type)) return item.id === 'savings';
+    if (item.type === 'buy-coffee') return item.id === 'coffee' && item.cashChange < 0;
+    if (item.type === 'payday-advance') return item.id === String(item.cashChange) && item.cashChange > 0;
+    if (item.type === 'repay-payday') {
+      return item.id === 'advance' &&
+        [item.paydayInterest, item.paydayFee].every(value => Number.isSafeInteger(value) && value >= 0) &&
+        item.paydayInterest + item.paydayFee < -item.cashChange;
+    }
+    if (item.type === 'borrow-loan') return item.id === 'loan' && item.cashChange > 0;
+    if (item.type === 'repay-loan') return item.id === 'loan' && item.cashChange < 0;
+    return item.type === 'open-cd' && Object.hasOwn(certificates, item.id);
+  }
+
+  function upgradeClockAndBills(saved) {
+    // Keep historical charges at the original prices.
+    const previousCosts = { car: 45_000, illness: 22_500, pipe: 32_500, travel: 17_500, phone: 16_000, keys: 11_000 };
+    for (const report of saved.reports) {
+      report.livingExpenses ??= 35_000;
+      if (report.incidentId && report.incidentCost === undefined) report.incidentCost = previousCosts[report.incidentId];
+    }
+    const { clock } = saved;
+    if (!clock) return;
+    if (clock.charged && clock.incidentCost === undefined) clock.incidentCost = previousCosts[clock.incidentId];
+    if (saved.phase !== 'playing' || clock.durationMs !== undefined) return;
+
+    const previousDuration = 90_000;
+    const startedAt = clock.deadline - previousDuration;
+    clock.durationMs = rules.monthSeconds * 1000;
+    clock.deadline = startedAt + clock.durationMs;
+    if (!clock.charged) {
+      const relativeArrival = (clock.incidentAt - startedAt) / previousDuration;
+      clock.incidentAt = startedAt + Math.round(relativeArrival * clock.durationMs);
+    }
+  }
+
+  function validMarketPrices(prices) {
+    return investmentIds.every(id => Number.isSafeInteger(prices?.[id]) &&
+      prices[id] >= minimumMarketPrice && prices[id] <= maximumMarketPrice);
+  }
+
+  function validDailyCloses(report) {
+    const closes = report.dailyCloses;
+    if (closes === undefined) return true;
+    if (!Array.isArray(closes) || closes.length !== rules.daysPerMonth) return false;
+    const firstRecorded = closes.findIndex(prices => prices !== null);
+    return firstRecorded >= 0 && closes.slice(firstRecorded).every(validMarketPrices) &&
+      investmentIds.every(id => closes.at(-1)[id] === report.market?.[id]?.price);
+  }
+
+  function validMarket(market, clock) {
+    if (!clock || !market || !Array.isArray(market.samples) || !market.samples.length ||
+      !market.gains || typeof market.gains !== 'object' || Array.isArray(market.gains)) return false;
+    const lastPossibleTick = Math.floor(monthDurationMs(clock) / rules.marketTickMs);
+    if (market.samples.length > lastPossibleTick + 1) return false;
+    const firstTick = market.samples[0]?.tick;
+    return Number.isInteger(firstTick) && firstTick >= 0 &&
+      firstTick + market.samples.length - 1 <= lastPossibleTick &&
+      market.samples.every((sample, index) => sample?.tick === firstTick + index && validMarketPrices(sample.prices)) &&
+      Object.entries(market.gains).every(([id, gain]) => Object.hasOwn(investments, id) && Number.isSafeInteger(gain));
+  }
+
+  function load(storage, now = Date.now()) {
+    const saved = JSON.parse(storage.getItem(saveKey));
+    if (saved?.version !== 1 || !['playing', 'report', 'finished', 'failed'].includes(saved.phase)) return null;
+    if (!Number.isInteger(saved.month) || saved.month < 1 || saved.month > rules.months) return null;
+    if (!Number.isSafeInteger(saved.cash) || !Number.isSafeInteger(saved.debt) ||
+      saved.debt < 0 || ![0, 1, 2].includes(saved.actions)) return null;
+    saved.paydayFee ??= 0;
+    if (!Number.isSafeInteger(saved.paydayFee) || saved.paydayFee < 0 ||
+      (saved.paydayFee > 0 && (saved.phase !== 'playing' || saved.paydayFee >= saved.debt))) return null;
+    saved.paydayTimeAtBorrow ??= null;
+    const advanceTime = saved.paydayTimeAtBorrow;
+    if (advanceTime !== null && (saved.phase !== 'playing' || !saved.clock || saved.debt <= 0 || saved.paydayFee > 0 ||
+      !Number.isSafeInteger(advanceTime) || advanceTime <= 0 || advanceTime > rules.monthSeconds * 1000)) return null;
+    if (!saved.owned || !saved.holdings || !Array.isArray(saved.reports) || !Array.isArray(saved.transactions)) return null;
+    saved.savings ??= 0;
+    saved.deposits ??= [];
+    saved.discoveries ??= [];
+    saved.poolRepair ??= null;
+    const repair = saved.poolRepair;
+    if (repair !== null && (!Number.isInteger(repair.month) || repair.month < 1 || repair.month > saved.month ||
+      !Number.isSafeInteger(repair.cost) || repair.cost <= 0)) return null;
+    if (typeof saved.holdings !== 'object' || Array.isArray(saved.holdings) ||
+      !Object.entries(saved.holdings).every(([id, value]) => Object.hasOwn(investments, id) &&
+        Number.isSafeInteger(value) && value >= 0)) return null;
+    for (const id of investmentIds) if (!Object.hasOwn(saved.holdings, id)) saved.holdings[id] = 0;
+    if (!Array.isArray(saved.discoveries) || !saved.discoveries.every(id => typeof id === 'string')) return null;
+    if (!Number.isSafeInteger(saved.savings) || saved.savings < 0 || !Array.isArray(saved.deposits)) return null;
+    if (!saved.deposits.every(entry => entry && Object.hasOwn(certificates, entry.id) &&
+      Number.isSafeInteger(entry.principal) && entry.principal >= rules.minimumCertificate &&
+      Number.isInteger(entry.due) && entry.due >= saved.month && entry.due <= rules.months)) return null;
+    if (saved.clock && (!Number.isInteger(saved.clock.deadline) || !Number.isInteger(saved.clock.incidentAt) ||
+      saved.clock.incidentAt >= saved.clock.deadline || !Object.hasOwn(incidents, saved.clock.incidentId) || typeof saved.clock.charged !== 'boolean' ||
+      (saved.clock.durationMs !== undefined && (!Number.isSafeInteger(saved.clock.durationMs) || saved.clock.durationMs <= 0)) ||
+      (saved.clock.pausedAt !== undefined && (saved.phase !== 'playing' || !Number.isSafeInteger(saved.clock.pausedAt) || saved.clock.pausedAt >= saved.clock.deadline)) ||
+      (saved.clock.interactionPause !== undefined && (saved.clock.interactionPause !== true || saved.clock.pausedAt === undefined)) ||
+      (saved.clock.coffeeEndsAt !== undefined && (!Number.isSafeInteger(saved.clock.coffeeEndsAt) ||
+        saved.clock.coffeeEndsAt <= 0 || saved.clock.coffeeEndsAt > saved.clock.deadline)) ||
+      (saved.clock.incidentCost !== undefined && (!Number.isSafeInteger(saved.clock.incidentCost) || saved.clock.incidentCost <= 0)))) return null;
+    if (!Object.entries(saved.owned).every(([id, owned]) => Object.hasOwn(businesses, id) &&
+      Number.isInteger(owned?.purchaseMonth) && owned.purchaseMonth >= 1 && owned.purchaseMonth <= saved.month && typeof owned.upgraded === 'boolean')) return null;
+    if (saved.market !== undefined && !validMarket(saved.market, saved.clock)) return null;
+    const expectedReports = saved.phase === 'playing' ? saved.month - 1 : saved.month;
+    const retiredLegacyGame = saved.month === 6 && !saved.clock;
+    if (saved.reports.length !== expectedReports || (saved.phase === 'finished' && saved.month !== rules.months && !retiredLegacyGame)) return null;
+    if (!saved.reports.every((report, index) => report?.month === index + 1 && Object.hasOwn(events, report.eventId) &&
+      [report.before, report.netWorth, report.cash, report.cashChange, report.cashEvent, report.businessProfit,
+        report.businessEvent, report.investmentChange, report.investmentEvent].every(Number.isSafeInteger) &&
+      [report.investmentValue, report.savings].every(value => value === undefined || (Number.isSafeInteger(value) && value >= 0)) &&
+      Number.isSafeInteger(liquidBalance(report)) &&
+      (report.failure == null || (index === expectedReports - 1 &&
+        (report.failure === 'cash-shortfall' || Object.hasOwn(failureMessages, report.failure)))) &&
+      (report.debt === undefined || (Number.isSafeInteger(report.debt) && report.debt >= 0)) &&
+      [report.loanInterest ?? 0, report.paydayRepayment ?? 0, report.paydayFee ?? 0, report.paydayInterest ?? 0]
+        .every(value => Number.isSafeInteger(value) && value >= 0) &&
+      (report.paydayFee ?? 0) + (report.paydayInterest ?? 0) <= (report.paydayRepayment ?? 0) &&
+      (report.livingExpenses === undefined || (Number.isSafeInteger(report.livingExpenses) && report.livingExpenses >= 0)) &&
+      (report.incidentId === undefined || Object.hasOwn(incidents, report.incidentId)) &&
+      (report.incidentCost === undefined || (Number.isSafeInteger(report.incidentCost) && report.incidentCost > 0)) &&
+      [report.savingsInterest ?? 0, report.cdInterest ?? 0, report.cdPayout ?? 0].every(Number.isSafeInteger) &&
+      (report.market === undefined || (report.market && Object.entries(report.market).every(([id, closing]) =>
+        Object.hasOwn(investments, id) && Number.isSafeInteger(closing?.price) && closing.price >= 0 && Number.isSafeInteger(closing.rate)))) &&
+      validDailyCloses(report) &&
+      (report.target === null || Object.hasOwn(businesses, report.target)) &&
+      Array.isArray(report.profits) && report.profits.every(row => row && Object.hasOwn(businesses, row.id) && Number.isSafeInteger(row.profit)) &&
+      Array.isArray(report.returns) && report.returns.every(row => row && Object.hasOwn(investments, row.id) &&
+        Number.isSafeInteger(row.rate) && Number.isSafeInteger(row.change)))) return null;
+    const lastReport = saved.reports.at(-1);
+    if (saved.phase !== 'report' && Boolean(lastReport?.failure) !== (saved.phase === 'failed')) return null;
+    if (!saved.transactions.every(validTransaction)) return null;
+    upgradeClockAndBills(saved);
+    for (const report of saved.reports) report.liquidBalance = liquidBalance(report);
+    if (lastReport?.failure === 'cash-shortfall') {
+      // Reopen an older run if its liquid assets covered either month's cash shortfall.
+      lastReport.failure = hasConsecutiveLiquidShortfalls(lastReport, saved.reports.at(-2)) ? 'liquid-shortfall' : null;
+      if (!lastReport.failure && saved.phase === 'failed') saved.phase = 'report';
+    }
+    if (saved.phase === 'playing' && saved.clock && !saved.market) {
+      // Start intramonth tracking without repricing positions for previously elapsed time.
+      saved.market = startMarket(saved, elapsedMarketTicks(saved.clock, now));
+    }
+    // Earlier saves tracked a menu location. The town supplies a spawn when player is absent.
+    delete saved.location;
+    return saved;
+  }
+
+  function save(storage, state) {
+    storage.setItem(saveKey, JSON.stringify(state));
+  }
+
+  return {
+    rules, businesses, investments, certificates, payday, coffee, incidents, poolIncident, events, failureMessages, newGame, startClock, pauseGame, resumeGame, isManuallyPaused, coffeeTimeLeft, chargeIncident, chargePoolRepair, totals,
+    eligibleBusinesses, maturityMonth, interest, paydayInterest, paydayBalance, earlyPaydayRepayments, netGain, marketDay, marketPrices, advanceMarket, priceHistory, quote, trade, transactionLabel, endMonth, continueGame, results, load, save,
+  };
+})();

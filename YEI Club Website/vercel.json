@@ -1,4 +1,4 @@
 {
   "redirects": [{ "source": "/moneyverse", "destination": "/moneyverse/index.html", "permanent": false }],
-  "rewrites": [{ "source": "/((?!assets/|fonts/|favicon.svg|moneyverse/).*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/((?!api/|assets/|fonts/|favicon.svg|moneyverse/).*)", "destination": "/index.html" }]
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, House, Menu, Users, X } from 'lucide-react';
 import { club } from '../content/club';
+import { accounts } from '../content/accounts';
 import BackToTop from './BackToTop';
 
 export function Brand({ showMark = true }) {
@@ -16,6 +17,9 @@ const pages = {
   '/resources': { title: 'Club Resources', description: 'Explore YEI learning topics, club presentations, and the MONEYVERSE financial RPG.' },
   '/resources/slideshow': { title: 'Club Slide Show', description: 'Revisit YEI student-led presentations in the club slide show.' },
   '/play': { title: 'Play MONEYVERSE', description: 'Play MONEYVERSE, a browser-based financial RPG and extra learning resource for YEI.' },
+  '/signup': { title: 'Sign up', description: 'Create a YEI Club account.' },
+  '/login': { title: 'Log in', description: 'Log in to your YEI Club account.' },
+  '/account': { title: 'Your account', description: 'View your YEI Club account.' },
   '/how-to-play': { title: 'MONEYVERSE Game Guide', description: 'Learn the rules and controls for the MONEYVERSE financial RPG.' },
   '/resources/moneyverse': { title: 'About MONEYVERSE', description: 'Learn about the MONEYVERSE student game project and its connection to YEI club activities.' },
 };
@@ -28,6 +32,8 @@ export default function Layout() {
   const main = useRef(null);
   const menuButton = useRef(null);
   const isHome = location.pathname === '/';
+  const { data: session } = accounts.useSession();
+  const accountLinks = session?.user ? [['/account', 'Account']] : [['/login', 'Log in'], ['/signup', 'Sign up']];
 
   function goBack() {
     // A direct visit has no earlier page in this site's router history.
@@ -63,7 +69,7 @@ export default function Layout() {
         <Brand showMark={false} />
         <button ref={menuButton} className="menu-toggle" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         <nav id="main-navigation" className={`main-nav ${menuOpen ? 'is-open' : ''}`} aria-label="Main navigation" onKeyDown={event => { if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); } }}>
-          {navigation.map(([to, text]) => <Link key={to} to={to} className={isCurrent(to) ? 'active' : undefined} aria-current={isCurrent(to) ? 'location' : undefined}>{text}</Link>)}
+          {[...navigation, ...accountLinks].map(([to, text]) => <Link key={to} to={to} className={isCurrent(to) ? 'active' : undefined} aria-current={isCurrent(to) ? 'location' : undefined}>{text}</Link>)}
         </nav>
         <span className="header-welcome"><Users size={16} />Open to everyone</span>
       </div>

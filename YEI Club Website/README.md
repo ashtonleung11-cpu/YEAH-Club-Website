@@ -33,6 +33,8 @@ The primary navigation is **Home · About · Activities · Resources**. All four
 | Route | Contents |
 | --- | --- |
 | `/` | Short YEI introduction and links to the club's main pages |
+| `/signup` and `/login` | Create an account and log in after email verification |
+| `/account` | View account details and log out |
 | `/about` | Club purpose, macroeconomics and AI topics, everyone-welcome message |
 | `/activities` | Presentations, Kahoots, discussions, possible competitions, and the next meeting section |
 | `/resources` | Learning materials placeholder and optional MONEYVERSE resource |
@@ -52,7 +54,7 @@ Unknown routes display a helpful 404 page. Page changes update titles and descri
 - Macroeconomics is the primary focus: GDP, GNP, inflation, employment, economic growth, and global trends.
 - AI and emerging technology discussions explore possible effects on industries, employment, and financial opportunities.
 - Activities include student-led presentations, interactive activities, Kahoot competitions, discussions, and real-world examples.
-- YEI is open to everyone, regardless of prior economics knowledge. There are no enrollment sections, registration forms, or gated resources.
+- YEI is open to everyone, regardless of prior economics knowledge. Website accounts are optional. Club information, resources, and MONEYVERSE are publicly accessible.
 - Economics competition participation is described as a possibility, not a confirmed event.
 
 Add confirmed meeting times, room, and contact in the Next club meeting section of `src/pages/ActivitiesPage.jsx`. Add approved learning materials through Resources. No schedule, donation rules, election procedures, or officer details have been invented. The website does not resolve or amend the constitution's conflicting provisions.
@@ -75,11 +77,14 @@ src/
     Layout.jsx            # Sticky navigation, separate page links, Home button
     TownIllustration.jsx  # Original MONEYVERSE concept artwork
     ui.jsx                # Shared links and page introductions
-  pages/                  # One component per route
+  pages/                  # Club pages and optional website accounts
   styles/global.css       # Layouts, responsive styles, and component foundations
   styles/light.css        # Cream, teal, and pastel theme; navigation styling
   App.jsx                 # Routes
   main.jsx                # React entry point
+api/auth/                 # Vercel account function routes
+server/accounts.js        # Better Auth, PostgreSQL, and verification mail
+server/migrate-accounts.js # Initialize the account database
 ```
 
 ## Add downloadable club slides
@@ -102,6 +107,26 @@ Keep both project folders as siblings in the deployment source. Set the Vercel p
 
 `vercel.json` serves client-side routes through the website entry point and leaves the game files at their static paths. The `dist` folder contains both projects for static hosting.
 
+## Enable signup and login
+
+Accounts require PostgreSQL, a random auth secret, and an SMTP sender. The Vercel project already has the club Gmail SMTP settings. Add the following in the project's Production Environment Variables.
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Connection URL for the PostgreSQL account database |
+| `BETTER_AUTH_SECRET` | A random secret with at least 32 characters |
+| `APP_URL` | Public site origin, such as `https://your-project.vercel.app`. Vercel's production-domain variable is used when this is omitted. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Server-side settings for the verification sender |
+
+Generate the auth secret with `openssl rand -hex 32`. Put secrets in Vercel or in the ignored `.env.local` file for local development. Before using accounts on Vercel, initialize the PostgreSQL database once. A local `.env.local` containing `DATABASE_URL` is enough for the migration.
+
+```sh
+npm ci
+npm run auth:migrate
+```
+
+For local signup testing, use `.env.example` as a template for `.env.local`, set local account and SMTP test settings, and run `npm run dev`. Match `APP_URL` to the Vite URL. A verification email contains a link that expires after one hour, and a verified account can then log in. The site offers a resend action for expired or missing links.
+
 ## Credits
 
 - YEI graphic, brand mark, and MONEYVERSE town: original artwork for this website; no external game artwork.
@@ -110,7 +135,7 @@ Keep both project folders as siblings in the deployment source. Set the Vercel p
 
 Game-project reflections, acknowledgments, and any required disclosures remain clearly labeled author placeholders on `GameProjectPage.jsx`. The student's required school explanation should be prepared separately according to the school's rules.
 
-Artwork and fonts load locally. No third-party runtime services or analytics are configured.
+Artwork and fonts load locally. Website accounts use PostgreSQL and the configured SMTP sender.
 
 ## Verification
 
