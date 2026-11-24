@@ -1,4 +1,8 @@
 {
+  "framework": "vite",
+  "installCommand": "npm --prefix \"YEI Club Website\" ci",
+  "buildCommand": "npm --prefix \"YEI Club Website\" run build -- --outDir ../dist --emptyOutDir",
+  "outputDirectory": "dist",
   "redirects": [{ "source": "/moneyverse", "destination": "/moneyverse/index.html", "permanent": false }],
   "rewrites": [{ "source": "/((?!api/|assets/|fonts/|favicon.svg|moneyverse/).*)", "destination": "/index.html" }]
 }

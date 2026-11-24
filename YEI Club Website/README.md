@@ -82,7 +82,7 @@ src/
   styles/light.css        # Cream, teal, and pastel theme; navigation styling
   App.jsx                 # Routes
   main.jsx                # React entry point
-api/auth/                 # Vercel account function routes
+../api/auth/              # Repository-level Vercel account function routes
 server/accounts.js        # Better Auth, PostgreSQL, and verification mail
 server/migrate-accounts.js # Initialize the account database
 ```
@@ -97,15 +97,9 @@ The Play MONEYVERSE button opens `/moneyverse/index.html` in a new browser tab. 
 
 ## Deploy to Vercel
 
-Keep both project folders as siblings in the deployment source. Set the Vercel project root to `YEI Club Website` and allow the build to read the sibling `MONEYVERSE Game` folder. Use these build settings.
+Keep both project folders as siblings in the repository. In Vercel, use the repository root as Root Directory. The repository-level `vercel.json` installs and builds the website from `YEI Club Website`, writes its deployment output to the root `dist/`, and routes account requests to the repository-level `api/auth/` function.
 
-- Framework: **Vite**
-- Install command: **npm ci**
-- Build command: **npm run build**
-- Output directory: **dist**
-- Node version: **24.x**, or a supported version meeting `package.json`'s requirement
-
-`vercel.json` serves client-side routes through the website entry point and leaves the game files at their static paths. The `dist` folder contains both projects for static hosting.
+The build includes MONEYVERSE at `/moneyverse/index.html`. Use Node.js 24.x or a supported version that meets the website package's requirement.
 
 ## Enable signup and login
 
