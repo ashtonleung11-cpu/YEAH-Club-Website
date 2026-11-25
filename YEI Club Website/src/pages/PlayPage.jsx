@@ -8,9 +8,9 @@ export default function PlayPage() {
   return <div className="container play-page">
     <div className="play-heading">
       <div>
-        <Eyebrow>OPTIONAL YEI GAME RESOURCE</Eyebrow>
+        <Eyebrow>OPTIONAL YEAH GAME RESOURCE</Eyebrow>
         <h1>MONEYVERSE</h1>
-        <p>A financial RPG and extra learning resource for the YEI club.</p>
+        <p>A financial RPG and extra learning resource for the YEAH club.</p>
       </div>
     </div>
     <GameContainer />

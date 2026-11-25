@@ -6,22 +6,22 @@ import { accounts } from '../content/accounts';
 import BackToTop from './BackToTop';
 
 export function Brand({ showMark = true }) {
-  return <Link to="/" className="brand" aria-label="YEI Club home">{showMark && <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>}<span className="club-brand-text"><strong>YEI<span className="brand-accent"> CLUB</span></strong><small>{club.name.toUpperCase()}</small></span></Link>;
+  return <Link to="/" className="brand" aria-label={`${club.shortName} Club home`}>{showMark && <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>}<span className="club-brand-text"><strong>{club.shortName}<span className="brand-accent"> CLUB</span></strong><small>{club.name.toUpperCase()}</small></span></Link>;
 }
 
 const navigation = [['/', 'Home'], ['/about', 'About'], ['/activities', 'Activities'], ['/resources', 'Resources']];
 const pages = {
   '/': { title: club.name, description: club.description },
-  '/about': { title: 'About the Club', description: 'Meet Miller YEI: a student-led economics club open to everyone, with no prior economics knowledge needed.' },
-  '/activities': { title: 'Club Activities', description: 'Explore YEI student-led presentations, interactive activities, Kahoot competitions, and discussions.' },
-  '/resources': { title: 'Club Resources', description: 'Explore YEI learning topics, club presentations, and the MONEYVERSE financial RPG.' },
-  '/resources/slideshow': { title: 'Club Slide Show', description: 'Revisit YEI student-led presentations in the club slide show.' },
-  '/play': { title: 'Play MONEYVERSE', description: 'Play MONEYVERSE, a browser-based financial RPG and extra learning resource for YEI.' },
-  '/signup': { title: 'Sign up', description: 'Create a YEI Club account.' },
-  '/login': { title: 'Log in', description: 'Log in to your YEI Club account.' },
-  '/account': { title: 'Your account', description: 'View your YEI Club account.' },
+  '/about': { title: 'About the Club', description: 'Meet YEAH: a student-led economics club open to everyone, with no prior economics knowledge needed.' },
+  '/activities': { title: 'Club Activities', description: 'Explore YEAH student-led presentations, interactive activities, Kahoot competitions, and discussions.' },
+  '/resources': { title: 'Club Resources', description: 'Explore YEAH learning topics, club presentations, and the MONEYVERSE financial RPG.' },
+  '/resources/slideshow': { title: 'Club Slide Show', description: 'Revisit YEAH student-led presentations in the club slide show.' },
+  '/play': { title: 'Play MONEYVERSE', description: 'Play MONEYVERSE, a browser-based financial RPG and extra learning resource for YEAH.' },
+  '/signup': { title: 'Sign up', description: 'Create a YEAH Club account.' },
+  '/login': { title: 'Log in', description: 'Log in to your YEAH Club account.' },
+  '/account': { title: 'Your account', description: 'View your YEAH Club account.' },
   '/how-to-play': { title: 'MONEYVERSE Game Guide', description: 'Learn the rules and controls for the MONEYVERSE financial RPG.' },
-  '/resources/moneyverse': { title: 'About MONEYVERSE', description: 'Learn about the MONEYVERSE student game project and its connection to YEI club activities.' },
+  '/resources/moneyverse': { title: 'About MONEYVERSE', description: 'Learn about the MONEYVERSE student game project and its connection to YEAH club activities.' },
 };
 
 export default function Layout() {
@@ -49,7 +49,7 @@ export default function Layout() {
   useEffect(() => {
     setMenuOpen(false);
     const page = pages[location.pathname];
-    document.title = `${page?.title || 'Page Not Found'} | YEI Club`;
+    document.title = `${page?.title || 'Page Not Found'} | ${club.shortName} Club`;
     document.querySelector('meta[name="description"]')?.setAttribute('content', page?.description || club.description);
     const target = document.getElementById(location.hash.slice(1));
     if (target) {

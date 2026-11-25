@@ -25,6 +25,6 @@ export default function App() {
     <Route path="signup" element={<AccountAccessPage key="signup" signingUp />} />
     <Route path="login" element={<AccountAccessPage key="login" />} />
     <Route path="account" element={<AccountPage />} />
-    <Route path="*" element={<div className="container not-found"><PageIntro label="404 Page not found" title="Find your way back to YEI">This page doesn't exist. Head to the club homepage to keep exploring.</PageIntro><TextLink to="/">Back to home</TextLink></div>} />
+    <Route path="*" element={<div className="container not-found"><PageIntro label="404 Page not found" title="Find your way back to YEAH">This page doesn't exist. Head to the club homepage to keep exploring.</PageIntro><TextLink to="/">Back to home</TextLink></div>} />
   </Route></Routes>;
 }

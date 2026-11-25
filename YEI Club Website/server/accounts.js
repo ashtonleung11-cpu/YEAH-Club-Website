@@ -22,7 +22,7 @@ class AccountSetupError extends Error {}
 
 function required(env, name) {
   const value = env[name]?.trim();
-  if (!value) throw new AccountSetupError(`Set ${name} to enable YEI accounts.`);
+  if (!value) throw new AccountSetupError(`Set ${name} to enable YEAH accounts.`);
   return value;
 }
 
@@ -50,7 +50,7 @@ export function openAccountDatabase(env) {
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 10000,
   });
-  database.on('error', () => console.error('YEI account database connection closed unexpectedly.'));
+  database.on('error', () => console.error('YEAH account database connection closed unexpectedly.'));
   return database;
 }
 
@@ -74,7 +74,7 @@ function createAccounts(env) {
   });
 
   return betterAuth({
-    appName: 'YEI Club',
+    appName: 'YEAH Club',
     baseURL: origin,
     secret,
     database: openAccountDatabase(env),
@@ -95,11 +95,11 @@ function createAccounts(env) {
           await mail.sendMail({
             from: sender,
             to: user.email,
-            subject: 'Verify your YEI Club email',
-            text: `Welcome to YEI Club.\n\nVerify your email using this link within one hour:\n${url}\n\nIf you did not request a YEI account, you can ignore this email.`,
+            subject: 'Verify your YEAH Club email',
+            text: `Welcome to YEAH Club.\n\nVerify your email using this link within one hour:\n${url}\n\nIf you did not request a YEAH account, you can ignore this email.`,
           });
         } catch {
-          console.error('YEI verification email delivery failed.');
+          console.error('YEAH verification email delivery failed.');
           throw new APIError('SERVICE_UNAVAILABLE', {
             code: 'VERIFICATION_EMAIL_UNAVAILABLE',
             message: 'Verification email is temporarily unavailable.',
@@ -147,7 +147,7 @@ export function createAccountHandler(env) {
       for (const [name, value] of Object.entries(accountHeaders)) headers.set(name, value);
       return new Response(response.body, { status: response.status, headers });
     } catch (error) {
-      if (!(error instanceof AccountSetupError)) console.error('YEI account request failed.');
+      if (!(error instanceof AccountSetupError)) console.error('YEAH account request failed.');
       return Response.json({ code: 'ACCOUNT_SERVICE_UNAVAILABLE', message: 'Account service is temporarily unavailable.' }, {
         status: 503,
         headers: accountHeaders,

@@ -63,7 +63,7 @@ function serveAccounts(env) {
       return handle(request, response);
     });
   }
-  return { name: 'yei-accounts', configureServer: install, configurePreviewServer: install };
+  return { name: 'yeah-accounts', configureServer: install, configurePreviewServer: install };
 }
 
 export default defineConfig(({ mode }) => ({

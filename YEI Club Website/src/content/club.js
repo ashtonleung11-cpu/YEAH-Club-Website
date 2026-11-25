@@ -1,7 +1,7 @@
-// Club details supplied by the YEI founder. Keep unconfirmed logistics out of public copy.
+// Club details supplied by the YEAH founder. Keep unconfirmed logistics out of public copy.
 export const club = {
-  name: 'Youth Economics Initiative',
-  shortName: 'YEI',
+  name: 'Youth Economics Advancement Hub',
+  shortName: 'YEAH',
   school: 'Miller Middle School',
   description: 'A student-found and student-run club at Miller Middle School. We aspire to make economics accessible, engaging, and relevant to anyone who is interested. From inflation to AI, we explore what shapes our world — together.',
   tagline: 'Student-led economics for everyone',

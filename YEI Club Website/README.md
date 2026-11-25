@@ -1,6 +1,6 @@
-# Youth Economics Initiative — YEI Club
+# Youth Economics Advancement Hub — YEAH Club
 
-A React + Vite website for the **Youth Economics Initiative**, a student-founded and student-run club at **Miller Middle School**. The site introduces the club, its macroeconomics focus, student-led activities, AI discussions, and activities open to everyone.
+A React + Vite website for the **Youth Economics Advancement Hub**, a student-founded and student-run club at **Miller Middle School**. The site introduces the club, its macroeconomics focus, student-led activities, AI discussions, and activities open to everyone.
 
 **MONEYVERSE is an optional club resource**, with a launch page and game guide. It is not the main identity of the website.
 
@@ -32,7 +32,7 @@ The primary navigation is **Home · About · Activities · Resources**. All four
 
 | Route | Contents |
 | --- | --- |
-| `/` | Short YEI introduction and links to the club's main pages |
+| `/` | Short YEAH introduction and links to the club's main pages |
 | `/signup` and `/login` | Create an account and log in after email verification |
 | `/account` | View account details and log out |
 | `/about` | Club purpose, macroeconomics and AI topics, everyone-welcome message |
@@ -50,11 +50,11 @@ Unknown routes display a helpful 404 page. Page changes update titles and descri
 
 `src/content/club.js` holds the shared club name, description, focus areas, and activities, based on the founder's supplied summary.
 
-- Use **Youth Economics Initiative** consistently.
+- Use **Youth Economics Advancement Hub** consistently.
 - Macroeconomics is the primary focus: GDP, GNP, inflation, employment, economic growth, and global trends.
 - AI and emerging technology discussions explore possible effects on industries, employment, and financial opportunities.
 - Activities include student-led presentations, interactive activities, Kahoot competitions, discussions, and real-world examples.
-- YEI is open to everyone, regardless of prior economics knowledge. Website accounts are optional. Club information, resources, and MONEYVERSE are publicly accessible.
+- YEAH is open to everyone, regardless of prior economics knowledge. Website accounts are optional. Club information, resources, and MONEYVERSE are publicly accessible.
 - Economics competition participation is described as a possibility, not a confirmed event.
 
 Add confirmed meeting times, room, and contact in the Next club meeting section of `src/pages/ActivitiesPage.jsx`. Add approved learning materials through Resources. No schedule, donation rules, election procedures, or officer details have been invented. The website does not resolve or amend the constitution's conflicting provisions.
@@ -71,7 +71,7 @@ src/
   content/resources.js     # The two Resources menu destinations
   content/slideshows.js    # Automatic slideshow download catalog
   components/
-    ClubIllustration.jsx  # Original YEI graphic
+    ClubIllustration.jsx  # Original YEAH graphic
     GameContainer.jsx     # Launch card for the standalone game
     Controls.jsx          # Keyboard and touch control guide
     Layout.jsx            # Sticky navigation, separate page links, Home button
@@ -123,7 +123,7 @@ For local signup testing, use `.env.example` as a template for `.env.local`, set
 
 ## Credits
 
-- YEI graphic, brand mark, and MONEYVERSE town: original artwork for this website; no external game artwork.
+- YEAH graphic, brand mark, and MONEYVERSE town: original artwork for this website; no external game artwork.
 - Interface icons: [Lucide](https://lucide.dev/license), ISC license.
 - [DM Sans](https://github.com/google/fonts/tree/main/ofl/dmsans) and [Space Grotesk](https://github.com/google/fonts/tree/main/ofl/spacegrotesk): SIL Open Font License. Fonts and licenses are bundled in `public/fonts/`.
 

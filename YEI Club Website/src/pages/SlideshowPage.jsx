@@ -4,7 +4,7 @@ import { clubSlideshows } from '../content/slideshows';
 
 export default function SlideshowPage() {
   return <div className="container slideshow-page">
-    <PageIntro label="YEI CLUB RESOURCES" title="Club slide show">Presentations from our club discussions.</PageIntro>
+    <PageIntro label="YEAH CLUB RESOURCES" title="Club slide show">Presentations from our club discussions.</PageIntro>
     <section className="slideshow-downloads" aria-label="Club slideshow downloads">
       {clubSlideshows.length > 0 ? <ul className="slideshow-download-list">{clubSlideshows.map(({ filename, url, title, format }) => <li key={filename}>
         <Presentation size={27} aria-hidden="true" />

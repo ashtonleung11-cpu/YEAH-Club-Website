@@ -26,7 +26,7 @@ export default function AccountPage() {
   if (!isPending && !error && !session?.user) return <Navigate to="/login" replace />;
 
   return <div className="container account-page">
-    <PageIntro label="YEI Club account" title="Your account">Your YEI login and email status.</PageIntro>
+    <PageIntro label="YEAH Club account" title="Your account">Your YEAH login and email status.</PageIntro>
     <section className="account-panel" aria-label="Account details">
       {isPending ? <p role="status">Loading your account</p> : error ? (
         <p className="account-notice account-error" role="alert">{accountError(error, 'Could not load your account.')}</p>

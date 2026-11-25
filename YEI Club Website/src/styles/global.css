@@ -339,7 +339,7 @@ kbd { display: inline-grid; place-items: center; border: 1px solid #46555f; bord
 .club-brand-text strong { font: inherit; line-height: 1; }
 .club-brand-text small { font-family: var(--mono); color: #9aadb2; font-size: 6px; font-weight: 400; letter-spacing: 1px; line-height: 1.5; }
 .club-orbit { position: absolute; inset: 6% 3% 12%; border: 1px solid #2b4c43; border-radius: 50%; transform: rotate(-20deg); z-index: -1; }
-.poster-monogram > span { position: absolute; color: var(--gold); font-size: 31px; right: 2px; top: 10px; }
+.poster-monogram > span { position: absolute; color: var(--gold); font-size: 31px; line-height: 1; right: 2px; top: 10px; }
 .poster-chart { display: flex; gap: 10px; align-items: flex-end; height: 76px; margin-top: 15px; padding-bottom: 0; border-bottom: 1px solid #648b6c; position: relative; }
 .poster-chart > span { flex: 1; height: 25%; background: #41694f; border-radius: 2px 2px 0 0; }
 .poster-chart > span:nth-child(2) { height: 40%; background: #527e59; }
@@ -657,7 +657,7 @@ kbd { display: inline-grid; place-items: center; border: 1px solid #46555f; bord
   *, *:before, *:after { transition: none !important; animation: none !important; }
 }
 
-/* Miller YEI: the club leads; MONEYVERSE lives within its resources. */
+/* YEAH: the club leads; MONEYVERSE lives within its resources. */
 .club-hero { gap: 48px; min-height: 620px; grid-template-columns: 1fr 1fr; }
 .club-hero h1 { font-size: clamp(42px, 4.8vw, 67px); line-height: 1.09; font-weight: 500; letter-spacing: -.055em; }
 .club-hero h1 > span { color: var(--mint); }
@@ -666,9 +666,22 @@ kbd { display: inline-grid; place-items: center; border: 1px solid #46555f; bord
 .club-hero .coming-note { font-size: 7px; letter-spacing: .9px; }
 .club-illustration { position: relative; overflow-x: clip; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; min-height: 460px; padding: 20px 12px 8px; isolation: isolate; background-image: radial-gradient(#35514b90 .8px, transparent .8px); background-size: 22px 22px; border-radius: 50%; }
 .club-illustration:before { content: ''; position: absolute; z-index: -2; inset: 0; background: radial-gradient(ellipse, #2b645135, transparent 68%); }
-.club-poster { width: 70%; max-width: 350px; padding: 26px; margin-bottom: 40px; background: linear-gradient(140deg, #233f39, #132a2b); border: 1px solid #688c6a; border-radius: 9px; transform: rotate(-6deg); box-shadow: 15px 20px 0 #13251f, 16px 21px 0 #3c5843, 0 30px 60px #0005; }
+.club-poster { container-type: inline-size; width: 70%; max-width: 350px; padding: 26px; margin-bottom: 40px; background: linear-gradient(140deg, #233f39, #132a2b); border: 1px solid #688c6a; border-radius: 9px; transform: rotate(-6deg); box-shadow: 15px 20px 0 #13251f, 16px 21px 0 #3c5843, 0 30px 60px #0005; }
 .poster-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #a6c3ac; font-size: 7px; letter-spacing: 1.1px; font-family: var(--mono); }
-.poster-monogram { display: block; position: relative; font-size: clamp(80px, 10vw, 124px); font-weight: 700; font-family: var(--display); line-height: 1; letter-spacing: -.08em; color: var(--mint); margin-top: 18px; }
+.poster-monogram {
+  --monogram-size: clamp(80px, 10vw, 124px);
+  display: block;
+  position: relative;
+  font-size: var(--monogram-size);
+  /* Fit the lettering to the poster while leaving room for the star. */
+  font-size: min(var(--monogram-size), calc((100cqi - 40px) / 2.4));
+  font-weight: 700;
+  font-family: var(--display);
+  line-height: var(--monogram-size);
+  letter-spacing: -.08em;
+  color: var(--mint);
+  margin-top: 18px;
+}
 .poster-name { display: block; color: #e2e4d6; font-family: var(--mono); font-size: 12px; letter-spacing: 3px; line-height: 1.6; margin-top: 10px; }
 .club-facts strong { font-size: 16px; }
 .club-facts p > span { font-size: 7px; }
@@ -746,7 +759,7 @@ kbd { display: inline-grid; place-items: center; border: 1px solid #46555f; bord
   .club-hero .eyebrow { font-size: 8px; }
   .club-illustration { min-height: 420px; }
   .club-poster { padding: 23px; width: 74%; }
-  .poster-monogram { font-size: 110px; }
+  .poster-monogram { --monogram-size: 110px; }
   .poster-name { font-size: 10px; letter-spacing: 2px; }
   .club-facts strong { font-size: 14px; }
   .club-facts p > span { font-size: 6px; }
@@ -765,7 +778,7 @@ kbd { display: inline-grid; place-items: center; border: 1px solid #46555f; bord
   .club-hero .coming-note { font-size: 5px; letter-spacing: .5px; }
   .club-illustration { min-height: 365px; }
   .club-poster { width: 78%; padding: 18px; }
-  .poster-monogram { font-size: 90px; }
+  .poster-monogram { --monogram-size: 90px; }
   .poster-top { font-size: 5px; letter-spacing: .8px; }
   .poster-name { font-size: 9px; }
   .club-facts strong { font-size: 12px; }
@@ -809,7 +822,7 @@ kbd { display: inline-grid; place-items: center; border: 1px solid #46555f; bord
   .club-hero .coming-note { font-size: 6px; letter-spacing: .5px; }
   .club-illustration { min-height: 395px; max-width: 440px; width: 100%; margin-inline: auto; }
   .club-poster { width: 70%; max-width: 285px; padding: 23px; }
-  .poster-monogram { font-size: clamp(80px, 24vw, 112px); }
+  .poster-monogram { --monogram-size: clamp(80px, 24vw, 112px); }
   .poster-top { font-size: 6px; }
   .poster-name { font-size: 10px; letter-spacing: 2px; }
   .club-facts { gap: 12px; }
@@ -861,7 +874,7 @@ kbd { display: inline-grid; place-items: center; border: 1px solid #46555f; bord
 @media (max-width: 360px) {
   .club-hero .hero-actions { flex-direction: column; align-items: flex-start; }
   .club-poster { width: 74%; padding: 17px; }
-  .poster-monogram { font-size: 80px; }
+  .poster-monogram { --monogram-size: 80px; }
   .poster-name { font-size: 9px; }
   .poster-top { font-size: 5px; }
   .club-float { font-size: 8px; padding: 9px 7px; gap: 6px; }

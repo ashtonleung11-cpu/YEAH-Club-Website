@@ -67,7 +67,7 @@ export default function AccountAccessPage({ signingUp = false }) {
   if (session?.user) return <Navigate to="/account" replace />;
 
   return <div className="container account-page">
-    <PageIntro label="YEI Club account" title={signingUp ? 'Create your YEI account' : 'Log in to YEI'}>
+    <PageIntro label="YEAH Club account" title={signingUp ? 'Create your YEAH account' : 'Log in to YEAH'}>
       {signingUp ? 'We will email you a link to verify your address before you log in.' : 'Use the email and password you signed up with.'}
     </PageIntro>
     <form className="account-panel account-form" onSubmit={submit}>
@@ -91,7 +91,7 @@ export default function AccountAccessPage({ signingUp = false }) {
         <button type="button" className="account-resend" onClick={resend} disabled={busy}>Resend verification email</button>
       </div>
       <p className="account-alternate">
-        {signingUp ? 'Already have an account? ' : 'New to YEI? '}
+        {signingUp ? 'Already have an account? ' : 'New to YEAH? '}
         <Link to={signingUp ? '/login' : '/signup'}>{signingUp ? 'Log in' : 'Sign up'}</Link>
       </p>
     </form>
