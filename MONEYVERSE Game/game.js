@@ -384,7 +384,7 @@
     const current = marketPeriod === 'current';
     const daily = marketPeriod === 'daily';
     const name = investments[marketAsset].name;
-    const metric = current ? 'last update' : marketTime(latest);
+    const quote = current ? latest : Moneyverse.priceHistory(state, marketAsset, 'current').at(-1);
     const tablePoints = current ? points.slice(-12) : [...points].reverse();
     const chartLabel = current ? 'price this month' : daily ? `daily closes for month ${selectedMarketMonth()}`
       : 'monthly closing prices, including simulated pre-game history';
@@ -397,10 +397,10 @@
     }
     if (marketPeriod === 'closes') note = `${-points[0].month} months of simulated closes before the game, plus your month-end prices. Select Daily closes for individual trading days.`;
     return `${daily ? marketMonthPicker() : ''}
-      <div class="market-quote"><strong>${money(latest.price)}</strong>
-        ${latest.rate === null ? `<span>${daily ? 'Month opening' : 'Starting price'}</span>` :
-          `<span class="${tone(latest.rate)}">${rate(latest.rate)} · ${metric}</span>`}</div>
-      <canvas id="market-chart" role="img" aria-label="${name} ${chartLabel}, latest ${money(latest.price)}">Open the price table for the values.</canvas>
+      <div class="market-quote"><strong>${money(quote.price)}</strong><span>Current ${name} price</span>
+        ${quote.rate === null ? '' :
+          `<span class="${tone(quote.rate)}">${rate(quote.rate)} since last update</span>`}</div>
+      <canvas id="market-chart" role="img" aria-label="${name} ${chartLabel}, ending at ${money(latest.price)}">Open the price table for the values.</canvas>
       ${note ? `<p class="market-note">${note}</p>` : ''}
       <details id="market-price-table"><summary>${current && tablePoints.length < points.length ? 'View recent prices' : 'View price table'}</summary>
         <table class="price-table"><caption class="visually-hidden">${name} ${chartLabel}</caption>
