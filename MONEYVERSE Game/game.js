@@ -468,6 +468,10 @@
       : `Avg. buy-in per share <strong>${money(average)}</strong>`}</p>`;
   }
 
+  function peSummary({ referencePE }) {
+    return referencePE ? `<p class="pe-ratio">Reference P/E <strong>${referencePE}×</strong></p>` : '';
+  }
+
   function marketView() {
     const points = marketPoints();
     const latest = points.at(-1);
@@ -490,6 +494,7 @@
       <div class="market-quote"><strong>${money(quote.price)}</strong><span>Current ${name} price per share</span>
         ${quote.rate === null ? '' :
           `<span class="${tone(quote.rate)}">${rate(quote.rate)} since last update</span>`}</div>
+      ${peSummary(investments[marketAsset])}
       ${buyInSummary(marketAsset)}
       <canvas id="market-chart" role="img" aria-label="${name} ${chartLabel}, ending at ${money(latest.price)}">Open the price table for the values.</canvas>
       ${note ? `<p class="market-note">${note}</p>` : ''}
@@ -536,6 +541,7 @@
         <div class="shop-heading"><h3>${asset.name}</h3><span class="tag">${asset.risk}</span></div>
         <p>${asset.company} · ${asset.type}</p>
         <p class="shop-fact">${money(prices[id])} <span>per share</span> · ${money(state.holdings[id])} <span>current holding</span></p>
+        ${peSummary(asset)}
         ${buyInSummary(id)}
         ${moneyForm({ type: 'buy-investment', id, name: asset.name, verb: 'Buy', minimum: rules.minimumInvestment, max: state.cash })}
         ${state.holdings[id] > 0 ? tradeButton('sell-investment', id, `Sell all for ${money(state.holdings[id])}`) : ''}
@@ -1098,6 +1104,7 @@
         <li><strong>Use up to ${rules.actions} actions each month.</strong> Banking, buying or selling assets, and upgrading businesses each cost one action. Visiting, talking, and choosing produce are free.</li>
         <li><strong>Build your portfolio.</strong> Own up to ${rules.businessLimit} businesses and upgrade each once. Shops start earning the month after purchase. Each market posts its current and upcoming featured shop. Eligible featured shops earn ${rules.marketBonusPercent}% extra base profit. At the Stock Exchange, invest $100 or more in stocks or funds with real ticker symbols and simulated prices.</li>
         <li><strong>Read the market trend.</strong> Bull markets tend to rise and bear markets tend to fall. There’s a small chance the trend reverses each trading day. Compare the current price with your average buy-in per share.</li>
+        <li><strong>Compare P/E ratios.</strong> Price-to-earnings compares a share’s price with its annual earnings per share. The exchange uses fixed reference ratios for the game, with higher values for riskier stocks.</li>
         <li><strong>You have ${timePerMonth} per month.</strong> The clock and prices pause during conversations, guides, and surprise bills. In town, prices update every five seconds. Each month has ${rules.daysPerMonth} trading days. The market closes each day after ${rules.monthSeconds / rules.daysPerMonth} seconds of active play. Time running out or choosing End month at the Town Center takes you to payday.</li>
         <li><strong>Leave room for a surprise bill.</strong> One unexpected expense is charged to cash each month. You also earn ${money(rules.income)}, pay ${money(rules.expenses)} in living expenses, and get a random economic event.</li>
         <li><strong>Track what you borrow.</strong> The HUD shows what you owe on a payday loan. Repay the current balance at the Payday Counter. If you advance to month end with a loan, your paycheck covers the full payoff.</li>

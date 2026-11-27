@@ -28,6 +28,17 @@ function restore(state, now = start) {
   return game.load(storage, now);
 }
 
+test('reference P/E increases with equity risk and is absent for the bond fund', () => {
+  const equities = Object.values(game.investments).filter(asset => asset.type !== 'Bond ETF');
+  equities.sort((a, b) => a.volatility - b.volatility);
+  let previousPE = 0;
+  for (const { referencePE } of equities) {
+    assert.ok(referencePE > previousPE);
+    previousPE = referencePE;
+  }
+  assert.equal(game.investments.bond.referencePE, undefined);
+});
+
 test('confirmations and transactions use the same quote, and buy-in weights fractional shares', () => {
   const opening = game.newGame(null, start, event);
   const first = game.quote(opening, 'buy-investment', ticker, 10_000, start);

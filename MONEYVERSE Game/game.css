@@ -222,8 +222,8 @@ label.stand-product { cursor: pointer; }
 .market-month select { border: 1px solid var(--line); border-radius: 6px; padding: 5px; background: var(--paper); color: var(--ink); font: inherit; }
 .market-quote { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; font-size: .8rem; }
 .market-quote strong { font-size: 1.65rem; letter-spacing: -.05em; }
-.market-panel .buy-in-price { margin-top: 2px; font-size: .8rem; }
-.buy-in-price strong { color: var(--ink); }
+.dialog-body .market-panel :is(.pe-ratio, .buy-in-price) { margin-top: 2px; font-size: .8rem; }
+:is(.pe-ratio, .buy-in-price) strong { color: var(--ink); }
 #market-chart { display: block; width: 100%; height: 185px; }
 .market-panel .market-note { font-size: .78rem; color: var(--muted); }
 .market-panel summary { width: fit-content; cursor: pointer; margin-top: 8px; color: var(--forest); font-size: .78rem; font-weight: 750; }

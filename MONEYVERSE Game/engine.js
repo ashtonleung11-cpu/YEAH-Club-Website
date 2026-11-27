@@ -71,13 +71,13 @@ const Moneyverse = (() => {
 
   // Keep the original three IDs so older positions and price histories still load.
   const investments = {
-    stable: { name: 'VTI', company: 'Vanguard Morningstar Total Stock Market ETF', type: 'Stock ETF', risk: 'Lower risk', marketBeta: 1, volatility: 10 },
+    stable: { name: 'VTI', company: 'Vanguard Morningstar Total Stock Market ETF', type: 'Stock ETF', risk: 'Lower risk', marketBeta: 1, volatility: 10, referencePE: 18 },
     bond: { name: 'BND', company: 'Vanguard Total Bond Market ETF', type: 'Bond ETF', risk: 'Lower risk', marketBeta: 0.07, volatility: 10 },
-    aapl: { name: 'AAPL', company: 'Apple', type: 'Stock', risk: 'Medium risk', marketBeta: 1.1, volatility: 60 },
-    growth: { name: 'NVDA', company: 'NVIDIA', type: 'Stock', risk: 'High risk', marketBeta: 1.35, volatility: 105 },
-    amd: { name: 'AMD', company: 'Advanced Micro Devices', type: 'Stock', risk: 'High risk', marketBeta: 1.3, volatility: 125 },
-    tsla: { name: 'TSLA', company: 'Tesla', type: 'Stock', risk: 'Very high risk', marketBeta: 1.2, volatility: 155 },
-    mrna: { name: 'MRNA', company: 'Moderna', type: 'Stock', risk: 'Very high risk', marketBeta: 0.7, volatility: 195 },
+    aapl: { name: 'AAPL', company: 'Apple', type: 'Stock', risk: 'Medium risk', marketBeta: 1.1, volatility: 60, referencePE: 24 },
+    growth: { name: 'NVDA', company: 'NVIDIA', type: 'Stock', risk: 'High risk', marketBeta: 1.35, volatility: 105, referencePE: 34 },
+    amd: { name: 'AMD', company: 'Advanced Micro Devices', type: 'Stock', risk: 'High risk', marketBeta: 1.3, volatility: 125, referencePE: 40 },
+    tsla: { name: 'TSLA', company: 'Tesla', type: 'Stock', risk: 'Very high risk', marketBeta: 1.2, volatility: 155, referencePE: 55 },
+    mrna: { name: 'MRNA', company: 'Moderna', type: 'Stock', risk: 'Very high risk', marketBeta: 0.7, volatility: 195, referencePE: 65 },
   };
   const investmentIds = Object.keys(investments);
   const minimumMarketPrice = 100;
