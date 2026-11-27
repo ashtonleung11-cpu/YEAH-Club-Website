@@ -152,6 +152,7 @@ kbd { display: inline-block; min-width: 1.25rem; padding: 1px 4px; border: 1px s
 .delivery-reminder h3 { font-size: .86rem; }
 .activity-list, .history ul, .returns, .achievements { list-style: none; margin: 0; padding: 0; }
 .activity-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; padding-block: 8px; border-bottom: 1px solid var(--line); font-size: .77rem; }
+.activity-list small { display: block; color: var(--muted); font-size: .72rem; }
 .last-event { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
 .last-event .eyebrow { color: var(--muted); font-size: .65rem; }
 .last-event strong { display: block; margin: 4px 0 0; font-size: .89rem; }
@@ -221,6 +222,8 @@ label.stand-product { cursor: pointer; }
 .market-month select { border: 1px solid var(--line); border-radius: 6px; padding: 5px; background: var(--paper); color: var(--ink); font: inherit; }
 .market-quote { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; font-size: .8rem; }
 .market-quote strong { font-size: 1.65rem; letter-spacing: -.05em; }
+.market-panel .buy-in-price { margin-top: 2px; font-size: .8rem; }
+.buy-in-price strong { color: var(--ink); }
 #market-chart { display: block; width: 100%; height: 185px; }
 .market-panel .market-note { font-size: .78rem; color: var(--muted); }
 .market-panel summary { width: fit-content; cursor: pointer; margin-top: 8px; color: var(--forest); font-size: .78rem; font-weight: 750; }

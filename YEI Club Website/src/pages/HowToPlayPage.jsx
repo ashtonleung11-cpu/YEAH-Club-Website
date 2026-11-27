@@ -37,7 +37,7 @@ export default function HowToPlayPage() {
         <article className="strategy-card">
           <span className="feature-icon blue"><TrendingUp size={24} aria-hidden="true" /></span>
           <h3>Explore investing</h3>
-          <p>Invest $100 or more. Prices update every five seconds of active play, and the exchange charts each trading day’s closing price.</p>
+          <p>Invest $100 or more. The exchange shows the current bull or bear trend, your average buy-in per share, and each trading day’s closing price.</p>
           <div className="asset-row"><span>VTI<small>Stock ETF</small></span><span className="risk low">LOWER RISK</span></div>
           <div className="asset-row"><span>NVDA<small>Individual stock</small></span><span className="risk medium">HIGH RISK</span></div>
           <small className="card-footnote">The game uses real ticker symbols and simulated prices.</small>

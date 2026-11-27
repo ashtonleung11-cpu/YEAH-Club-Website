@@ -71,17 +71,24 @@ const Moneyverse = (() => {
 
   // Keep the original three IDs so older positions and price histories still load.
   const investments = {
-    stable: { name: 'VTI', company: 'Vanguard Morningstar Total Stock Market ETF', type: 'Stock ETF', risk: 'Lower risk', volatility: 45 },
-    bond: { name: 'BND', company: 'Vanguard Total Bond Market ETF', type: 'Bond ETF', risk: 'Lower risk', volatility: 18 },
-    aapl: { name: 'AAPL', company: 'Apple', type: 'Stock', risk: 'Medium risk', volatility: 100 },
-    growth: { name: 'NVDA', company: 'NVIDIA', type: 'Stock', risk: 'High risk', volatility: 225 },
-    amd: { name: 'AMD', company: 'Advanced Micro Devices', type: 'Stock', risk: 'High risk', volatility: 300 },
-    tsla: { name: 'TSLA', company: 'Tesla', type: 'Stock', risk: 'Very high risk', volatility: 425 },
-    mrna: { name: 'MRNA', company: 'Moderna', type: 'Stock', risk: 'Very high risk', volatility: 550 },
+    stable: { name: 'VTI', company: 'Vanguard Morningstar Total Stock Market ETF', type: 'Stock ETF', risk: 'Lower risk', marketBeta: 1, volatility: 10 },
+    bond: { name: 'BND', company: 'Vanguard Total Bond Market ETF', type: 'Bond ETF', risk: 'Lower risk', marketBeta: 0.07, volatility: 10 },
+    aapl: { name: 'AAPL', company: 'Apple', type: 'Stock', risk: 'Medium risk', marketBeta: 1.1, volatility: 60 },
+    growth: { name: 'NVDA', company: 'NVIDIA', type: 'Stock', risk: 'High risk', marketBeta: 1.35, volatility: 105 },
+    amd: { name: 'AMD', company: 'Advanced Micro Devices', type: 'Stock', risk: 'High risk', marketBeta: 1.3, volatility: 125 },
+    tsla: { name: 'TSLA', company: 'Tesla', type: 'Stock', risk: 'Very high risk', marketBeta: 1.2, volatility: 155 },
+    mrna: { name: 'MRNA', company: 'Moderna', type: 'Stock', risk: 'Very high risk', marketBeta: 0.7, volatility: 195 },
   };
   const investmentIds = Object.keys(investments);
   const minimumMarketPrice = 100;
   const maximumMarketPrice = 10_000_000;
+  // Drift and the shared price swing are in basis points per five-second update.
+  const marketTrends = {
+    bull: { drift: 4, volatilityScale: 1, reversalChance: 0.006 },
+    bear: { drift: -5, volatilityScale: 1.35, reversalChance: 0.012 },
+  };
+  const marketSwing = 48;
+  const seedRange = 0x100000000;
 
   const coffee = Object.freeze({ price: 1_000, seconds: 30, speed: 2 });
 
@@ -108,17 +115,23 @@ const Moneyverse = (() => {
     cost: 7_500,
   };
 
-  const events = {
+  const monthlyEvents = {
     boom: { title: 'Economic Boom', description: 'Customers are spending more. Businesses that earn profit this month get a 50% boost.', profitFactor: 1.5 },
     recession: { title: 'Recession', description: 'Customers cut back. Businesses that earn profit this month bring in 50% less.', profitFactor: 0.5 },
     expense: { title: 'Unexpected Expense', description: 'An unexpected bill costs you $400.', cash: -40_000 },
     bonus: { title: 'Surprise Bonus', description: 'A surprise bonus adds $300 to your cash.', cash: 30_000 },
     viral: { title: 'Viral Business', description: 'One business that is already earning profit gets a $500 boost.', businessBonus: 50_000 },
     competitor: { title: 'New Competitor', description: 'A rival takes up to $150 of one eligible business’s profit this month.', businessBonus: -15_000 },
-    crash: { title: 'Market Crash', description: 'A simulated sell-off pushes NVDA’s closing price down.', growthAdjustment: -1500 },
-    rally: { title: 'Market Rally', description: 'A simulated rally lifts NVDA’s closing price.', growthAdjustment: 500 },
+    forecastCut: { title: 'NVIDIA Lowers Its Forecast', description: 'A weaker sales forecast pushes NVDA down at the close.', growthAdjustment: -225 },
+    forecastRaise: { title: 'NVIDIA Raises Its Forecast', description: 'A stronger sales forecast lifts NVDA at the close.', growthAdjustment: 200 },
     repair: { title: 'Equipment Repair', description: 'A repair bill costs you $250.', cash: -25_000 },
     opportunity: { title: 'Special Opportunity', description: 'A one-time opportunity adds $200 to your cash.', cash: 20_000 },
+  };
+  const events = {
+    ...monthlyEvents,
+    // Display the original headlines for reports saved before the trend model.
+    crash: { title: 'Market Crash', description: 'A simulated sell-off pushes NVDA’s closing price down.' },
+    rally: { title: 'Market Rally', description: 'A simulated rally lifts NVDA’s closing price.' },
   };
 
   const saveKey = 'moneyverse-game-v1';
@@ -154,27 +167,25 @@ const Moneyverse = (() => {
     if (state.phase !== 'playing' || state.clock) return state;
     const ids = Object.keys(incidents);
     const durationMs = rules.monthSeconds * 1000;
-    return {
-      ...state,
-      market: startMarket(state),
-      clock: {
-        durationMs,
-        deadline: now + durationMs,
-        incidentAt: now + roll(random, 60, 180) * 1000,
-        incidentId: ids[roll(random, 0, ids.length - 1)],
-        charged: false,
-      },
+    const clock = {
+      durationMs,
+      deadline: now + durationMs,
+      incidentAt: now + roll(random, 60, 180) * 1000,
+      incidentId: ids[roll(random, 0, ids.length - 1)],
+      charged: false,
     };
+    const seed = state.market?.seed ?? roll(random, 0, seedRange - 1);
+    return { ...state, market: startMarket(state, 0, seed), clock };
   }
 
   function isManuallyPaused(state) {
     return state.clock?.pausedAt !== undefined && !state.clock.interactionPause;
   }
 
-  function pauseGame(state, now = Date.now(), { interaction = false, random = Math.random } = {}) {
+  function pauseGame(state, now = Date.now(), { interaction = false } = {}) {
     const clock = state.clock;
     if (state.phase !== 'playing' || !clock || clock.pausedAt !== undefined || now >= clock.deadline) return state;
-    const updated = advanceMarket(state, { now, random });
+    const updated = advanceMarket(state, { now });
     return {
       ...updated,
       clock: { ...clock, pausedAt: now, ...(interaction ? { interactionPause: true } : {}) },
@@ -269,14 +280,36 @@ const Moneyverse = (() => {
     return priceWithMove(previousReport?.market?.[id]?.price ?? rules.firstMarketPrice, 0);
   }
 
-  function startMarket(state, tick = 0) {
+  function marketTrend(state) {
+    return state.market?.trend ?? 'bull';
+  }
+
+  function startMarket(state, tick = 0, seed = (state.clock?.deadline ?? 0) >>> 0) {
     const previous = state.reports.at(-1);
     const prices = Object.fromEntries(investmentIds.map(id => [id, openingQuote(id, previous)]));
-    return { samples: [{ tick, prices }], gains: {} };
+    return { samples: [{ tick, prices }], gains: {}, trend: marketTrend(state), seed };
   }
 
   function marketPrices(state) {
     return (state.market ?? startMarket(state)).samples.at(-1).prices;
+  }
+
+  function averageBuyIn(state, id) {
+    if (!state.holdings[id]) return null;
+    let cost = 0;
+    let shares = 0;
+    for (let index = state.transactions.length - 1; index >= 0; index--) {
+      const transaction = state.transactions[index];
+      if (transaction.id !== id) continue;
+      if (transaction.type === 'sell-investment') break;
+      if (transaction.type !== 'buy-investment') continue;
+      if (transaction.sharePrice === undefined) return null;
+      const spend = -transaction.cashChange;
+      cost += spend;
+      // A dollar amount buys fractional shares at each recorded quote.
+      shares += spend / transaction.sharePrice;
+    }
+    return shares ? Math.round(cost / shares) : null;
   }
 
   function priceRate(previous, current) {
@@ -304,7 +337,7 @@ const Moneyverse = (() => {
     return change;
   }
 
-  function advanceMarket(state, { now = Date.now(), random = Math.random } = {}) {
+  function advanceMarket(state, { now = Date.now() } = {}) {
     if (state.phase !== 'playing' || !state.clock) return state;
     const target = elapsedMarketTicks(state.clock, now);
     const market = state.market ?? startMarket(state, target);
@@ -314,25 +347,45 @@ const Moneyverse = (() => {
     const samples = [...market.samples];
     const holdings = { ...state.holdings };
     const gains = { ...market.gains };
+    let { trend, seed } = market;
+    const random = () => {
+      seed = nextSeed(seed);
+      return seed / seedRange;
+    };
+    const ticksPerDay = monthDurationMs(state.clock) / (rules.daysPerMonth * rules.marketTickMs);
     let prices = last.prices;
     for (let tick = last.tick + 1; tick <= target; tick++) {
+      // Roll at the first quote of each trading day after the game opens.
+      const previousDay = Math.floor((tick - 2) / ticksPerDay);
+      const day = Math.floor((tick - 1) / ticksPerDay);
+      if ((state.month > 1 || tick > 1) && day !== previousDay && random() < marketTrends[trend].reversalChance) {
+        trend = trend === 'bull' ? 'bear' : 'bull';
+      }
+      const { drift, volatilityScale } = marketTrends[trend];
+      const sharedMove = drift + (random() - random()) * marketSwing * volatilityScale;
       const next = {};
       for (const id of investmentIds) {
-        const { volatility } = investments[id];
-        next[id] = tickPrice(prices[id], roll(random, -volatility, volatility));
+        const { marketBeta, type, volatility } = investments[id];
+        const stockSwing = type === 'Bond ETF' ? volatility : volatility * volatilityScale;
+        const move = sharedMove * marketBeta + (random() - random()) * stockSwing;
+        next[id] = tickPrice(prices[id], move);
         repriceHolding(holdings, gains, id, prices[id], next[id]);
       }
       prices = next;
       samples.push({ tick, prices });
     }
-    return { ...state, holdings, market: { samples, gains } };
+    return { ...state, holdings, market: { samples, gains, trend, seed } };
+  }
+
+  function nextSeed(seed) {
+    return (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
   }
 
   function seededRandom(seed) {
     let value = seed;
     return () => {
-      value = (Math.imul(value, 1_664_525) + 1_013_904_223) >>> 0;
-      return value / 0x100000000;
+      value = nextSeed(value);
+      return value / seedRange;
     };
   }
 
@@ -346,7 +399,6 @@ const Moneyverse = (() => {
     const marketRandom = seededRandom(219);
     const assetDrift = roll(assetRandom, -80, 100);
     const assetSwing = asset.volatility * 4;
-    const marketWeight = asset.type === 'Bond ETF' ? 0.2 : 1;
     const phases = [
       { months: 12, trend: 80, swing: 260 },
       { months: 6, trend: -270, swing: 320 },
@@ -356,7 +408,7 @@ const Moneyverse = (() => {
     // Rates are in basis points. Each asset shares a market cycle and has its own noise.
     const moves = phases.flatMap(({ months, trend, swing }) => Array.from({ length: months }, () => {
       const marketMove = trend + roll(marketRandom, -swing, swing);
-      return (marketMove + assetDrift) * marketWeight + roll(assetRandom, -assetSwing, assetSwing);
+      return asset.marketBeta * marketMove + assetDrift + roll(assetRandom, -assetSwing, assetSwing);
     }));
 
     // Work backward from the opening quote so the simulated history joins the game at that price.
@@ -494,6 +546,7 @@ const Moneyverse = (() => {
     const certificate = Object.hasOwn(certificates, id) ? certificates[id] : null;
     let label;
     let cashChange;
+    let sharePrice;
     let debtAfter;
     let advanceTime;
     let paydayPayment;
@@ -536,10 +589,12 @@ const Moneyverse = (() => {
       if (!Number.isSafeInteger(amount) || amount < rules.minimumInvestment) return { error: 'Enter at least $100 (up to two decimal places).' };
       label = `Buy ${investment.name}`;
       cashChange = -amount;
+      sharePrice = marketPrices(state)[id];
     } else if (type === 'sell-investment' && investment) {
       if (state.holdings[id] <= 0) return { error: 'You don’t hold this investment.' };
       label = `Sell ${investment.name}`;
       cashChange = state.holdings[id];
+      sharePrice = marketPrices(state)[id];
     } else if ((type === 'deposit-savings' || type === 'withdraw-savings') && id === 'savings') {
       const withdrawing = type === 'withdraw-savings';
       const minimum = withdrawing ? rules.minimumWithdrawal : rules.minimumSavings;
@@ -584,6 +639,7 @@ const Moneyverse = (() => {
     if (cashChange < 0 && state.cash < -cashChange) return { error: 'You don’t have enough cash.' };
     return {
       label, cashChange, cashAfter: state.cash + cashChange, actionsAfter: state.actions - Number(usesAction),
+      ...(sharePrice !== undefined ? { sharePrice } : {}),
       ...(debtAfter !== undefined ? { debtAfter } : {}),
       ...(advanceTime !== undefined ? { advanceTime } : {}),
       ...(paydayPayment ? { paydayPayment } : {}),
@@ -699,6 +755,7 @@ const Moneyverse = (() => {
     const repayment = offer.paydayPayment;
     const transaction = {
       month: state.month, type, id, cashChange: offer.cashChange,
+      ...(offer.sharePrice !== undefined ? { sharePrice: offer.sharePrice } : {}),
       ...(offer.order ? { orderId: offer.order.id } : {}),
       ...(type === 'pickup-order' ? { payment: offer.order.payment } : {}),
       ...(repayment ? { paydayInterest: repayment.interest, paydayFee: repayment.fee } : {}),
@@ -735,13 +792,13 @@ const Moneyverse = (() => {
     if (state.phase !== 'playing' || isManuallyPaused(state)) return state;
     state = startClock(state, now, random);
     now = timedOut ? state.clock.deadline : (state.clock.pausedAt ?? now);
-    state = advanceMarket(state, { now, random });
+    state = advanceMarket(state, { now });
     state = chargeIncident(resumeGame(state, now));
     const { incidentId, incidentCost } = state.clock;
     const poolRepairCost = state.poolRepair?.month === state.month ? state.poolRepair.cost : 0;
     const surpriseCosts = incidentCost + poolRepairCost;
 
-    const eventIds = Object.keys(events);
+    const eventIds = Object.keys(monthlyEvents);
     const eventId = eventIds[roll(random, 0, eventIds.length - 1)];
     const event = events[eventId];
     const eligible = eligibleBusinesses(state);
@@ -759,7 +816,7 @@ const Moneyverse = (() => {
 
     // Ending the month advances the market and any unpaid payday loan to the deadline.
     const closingTime = state.clock.deadline;
-    state = advanceMarket(state, { now: closingTime, random });
+    state = advanceMarket(state, { now: closingTime });
     const previous = state.reports.at(-1);
     const holdings = { ...state.holdings };
     const gains = { ...state.market.gains };
@@ -881,7 +938,11 @@ const Moneyverse = (() => {
   function validTransaction(item) {
     if (!item || !Number.isSafeInteger(item.cashChange) || !Number.isInteger(item.month)) return false;
     if (['buy-business', 'sell-business', 'upgrade-business'].includes(item.type)) return Object.hasOwn(businesses, item.id);
-    if (['buy-investment', 'sell-investment'].includes(item.type)) return Object.hasOwn(investments, item.id);
+    if (item.type === 'buy-investment' || item.type === 'sell-investment') {
+      return Object.hasOwn(investments, item.id) &&
+        (item.sharePrice === undefined || (validPrice(item.sharePrice) &&
+          (item.type === 'buy-investment' ? item.cashChange < 0 : item.cashChange > 0)));
+    }
     if (['deposit-savings', 'withdraw-savings'].includes(item.type)) return item.id === 'savings';
     if (item.type === 'buy-coffee') return item.id === 'coffee' && item.cashChange < 0;
     if (item.type === 'pickup-order' || item.type === 'deliver-order') {
@@ -942,9 +1003,12 @@ const Moneyverse = (() => {
     }
   }
 
+  function validPrice(price) {
+    return Number.isSafeInteger(price) && price >= minimumMarketPrice && price <= maximumMarketPrice;
+  }
+
   function validMarketPrices(prices) {
-    return investmentIds.every(id => Number.isSafeInteger(prices?.[id]) &&
-      prices[id] >= minimumMarketPrice && prices[id] <= maximumMarketPrice);
+    return investmentIds.every(id => validPrice(prices?.[id]));
   }
 
   function validDailyCloses(report) {
@@ -959,6 +1023,8 @@ const Moneyverse = (() => {
   function validMarket(market, clock) {
     if (!clock || !market || !Array.isArray(market.samples) || !market.samples.length ||
       !market.gains || typeof market.gains !== 'object' || Array.isArray(market.gains)) return false;
+    if (market.seed !== undefined && (!Number.isInteger(market.seed) || market.seed < 0 || market.seed >= seedRange)) return false;
+    if (market.trend !== undefined && !Object.hasOwn(marketTrends, market.trend)) return false;
     const lastPossibleTick = Math.floor(monthDurationMs(clock) / rules.marketTickMs);
     if (market.samples.length > lastPossibleTick + 1) return false;
     const firstTick = market.samples[0]?.tick;
@@ -1058,6 +1124,11 @@ const Moneyverse = (() => {
       // Start intramonth tracking without repricing positions for previously elapsed time.
       saved.market = startMarket(saved, elapsedMarketTicks(saved.clock, now));
     }
+    if (saved.market) {
+      // Resume old quotes as they were saved, then apply the new model to future ticks.
+      saved.market.trend ??= 'bull';
+      saved.market.seed ??= saved.clock.deadline >>> 0;
+    }
     // Earlier saves tracked a menu location. The town supplies a spawn when player is absent.
     delete saved.location;
     if (saved.phase === 'playing') saved.actions += rules.actions - savedActionLimit;
@@ -1073,6 +1144,7 @@ const Moneyverse = (() => {
     rules, businesses, standProducts, standSales, selectStandProduce, localMarkets, marketOrder, demandBonus, monthlyDelivery, investments, certificates, payday, coffee,
     incidents, poolIncident, events, failureMessages, newGame, startClock, pauseGame, resumeGame, isManuallyPaused,
     coffeeTimeLeft, chargeIncident, chargePoolRepair, totals,
-    eligibleBusinesses, maturityMonth, interest, paydayInterest, paydayBalance, earlyPaydayRepayments, netGain, marketDay, marketPrices, advanceMarket, priceHistory, quote, trade, transactionLabel, endMonth, continueGame, results, load, save,
+    eligibleBusinesses, maturityMonth, interest, paydayInterest, paydayBalance, earlyPaydayRepayments, netGain, marketDay,
+    marketPrices, marketTrend, averageBuyIn, advanceMarket, priceHistory, quote, trade, transactionLabel, endMonth, continueGame, results, load, save,
   };
 })();

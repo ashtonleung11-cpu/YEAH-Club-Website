@@ -30,7 +30,7 @@
       title: 'Investment Advisor',
       service: 'Trade investments',
       quote: 'Risk is how much your results can vary. A fund with smaller swings can still lose money, and a stock with more upside can fall further.',
-      tip: 'You can put $100 or more into any investment. Price changes affect your net worth right away. Selling converts the holding’s current value to cash.',
+      tip: 'Compare the current price with your average buy-in per share. The market tends to rise in a bull trend and fall in a bear trend. Individual stocks can go either way.',
     },
     market: {
       title: 'Market Manager',
@@ -183,6 +183,10 @@
     return rows(Object.entries(investments).map(([id, asset]) => [asset.name, money(prices[id])]));
   }
 
+  function marketTrendLabel() {
+    return Moneyverse.marketTrend(state) === 'bear' ? 'Bear market' : 'Bull market';
+  }
+
   function liquidShortfallWarning(report) {
     return `Your liquid balance was ${money(report.liquidBalance)} at the end of month ${report.month}. The game ends if it’s below $0 again after month ${report.month + 1}’s income and bills.`;
   }
@@ -206,7 +210,7 @@
         <p>Repay early at the Payday Counter. Any unpaid balance comes out of this month’s paycheck.</p>
       </section>` : ''}
       ${trades.length || incident || poolRepair ? `<ul class="activity-list">${trades.map(item =>
-        `<li><span>${Moneyverse.transactionLabel(item)}</span><strong class="${tone(item.cashChange)}">${signedMoney(item.cashChange)}</strong></li>`).join('')}
+        `<li><span>${Moneyverse.transactionLabel(item)}${item.sharePrice !== undefined ? `<small>at ${money(item.sharePrice)} per share</small>` : ''}</span><strong class="${tone(item.cashChange)}">${signedMoney(item.cashChange)}</strong></li>`).join('')}
         ${incident ? `<li><span>${incident.title}</span><strong class="loss">${signedMoney(-state.clock.incidentCost)}</strong></li>` : ''}
         ${poolRepair ? `<li><span>Pool phone repair</span><strong class="loss">${signedMoney(-poolRepair.cost)}</strong></li>` : ''}</ul>` : '<p>No transactions yet.</p>'}
       ${state.actions === 0 && state.phase === 'playing' && state.month < rules.months ? `<p class="small-note">You’ll have ${rules.actions} more actions next month.</p>` : ''}
@@ -214,7 +218,7 @@
         <button class="text-button" data-action="history" data-month="${previous.month}">Review month ${previous.month} →</button></div>` : ''}
       ${state.phase === 'playing' ? `<section class="market-watch" aria-labelledby="market-watch-title">
         <h3 id="market-watch-title">Market watch</h3>
-        <p>Simulated prices update every 5 seconds in town.</p>
+        <p><strong id="market-watch-trend">${marketTrendLabel()}</strong> · Quotes update every five seconds in town.</p>
         <div id="market-watch-prices">${marketWatchPrices()}</div>
       </section>` : ''}
     </aside>`;
@@ -456,6 +460,14 @@
     if (canvas) drawMarketChart(canvas, marketPoints(), point => marketTime(point, true));
   }
 
+  function buyInSummary(id) {
+    if (!state.holdings[id]) return '';
+    const average = Moneyverse.averageBuyIn(state, id);
+    return `<p class="buy-in-price">${average === null
+      ? 'Avg. buy-in unavailable for earlier purchases.'
+      : `Avg. buy-in per share <strong>${money(average)}</strong>`}</p>`;
+  }
+
   function marketView() {
     const points = marketPoints();
     const latest = points.at(-1);
@@ -475,9 +487,10 @@
     }
     if (marketPeriod === 'closes') note = `${-points[0].month} months of simulated closes before the game, plus your month-end prices. Select Daily closes for individual trading days.`;
     return `${daily ? marketMonthPicker() : ''}
-      <div class="market-quote"><strong>${money(quote.price)}</strong><span>Current ${name} price</span>
+      <div class="market-quote"><strong>${money(quote.price)}</strong><span>Current ${name} price per share</span>
         ${quote.rate === null ? '' :
           `<span class="${tone(quote.rate)}">${rate(quote.rate)} since last update</span>`}</div>
+      ${buyInSummary(marketAsset)}
       <canvas id="market-chart" role="img" aria-label="${name} ${chartLabel}, ending at ${money(latest.price)}">Open the price table for the values.</canvas>
       ${note ? `<p class="market-note">${note}</p>` : ''}
       <details id="market-price-table"><summary>${current && tablePoints.length < points.length ? 'View recent prices' : 'View price table'}</summary>
@@ -508,7 +521,7 @@
     const prices = Moneyverse.marketPrices(state);
     return `<section class="market-panel" aria-labelledby="market-title">
         <h3 id="market-title">Market price history</h3>
-        <p>Simulated prices update every five seconds in town and freeze while you trade. A closing price is recorded at the end of each trading day.</p>
+        <p><strong>${marketTrendLabel()}</strong> · Stocks tend to ${Moneyverse.marketTrend(state) === 'bear' ? 'fall' : 'rise'} during this trend. Prices update every five seconds in town and freeze while you trade.</p>
         <div class="market-picker" role="group" aria-label="Choose an investment to chart">${Object.entries(investments).map(([id, asset]) =>
           `<button class="button subtle" data-action="market-asset" data-id="${id}" aria-pressed="${marketAsset === id}">${asset.name}</button>`).join('')}</div>
         <div class="market-picker" role="group" aria-label="Price history period">
@@ -522,7 +535,8 @@
       <div class="shop-list">${Object.entries(investments).map(([id, asset]) => `<section class="shop-card">
         <div class="shop-heading"><h3>${asset.name}</h3><span class="tag">${asset.risk}</span></div>
         <p>${asset.company} · ${asset.type}</p>
-        <p class="shop-fact">${money(prices[id])} <span>price</span> · ${money(state.holdings[id])} <span>current holding</span></p>
+        <p class="shop-fact">${money(prices[id])} <span>per share</span> · ${money(state.holdings[id])} <span>current holding</span></p>
+        ${buyInSummary(id)}
         ${moneyForm({ type: 'buy-investment', id, name: asset.name, verb: 'Buy', minimum: rules.minimumInvestment, max: state.cash })}
         ${state.holdings[id] > 0 ? tradeButton('sell-investment', id, `Sell all for ${money(state.holdings[id])}`) : ''}
       </section>`).join('')}</div>`;
@@ -732,6 +746,7 @@
     const prices = app.querySelector('#market-watch-prices');
     const liquidity = app.querySelector('#liquid-balance');
     prices.innerHTML = marketWatchPrices();
+    app.querySelector('#market-watch-trend').textContent = marketTrendLabel();
     liquidity.textContent = money(balance.liquidBalance);
     liquidity.classList.toggle('negative-balance', balance.liquidBalance < 0);
     refreshDebtAndScore(balance);
@@ -1025,7 +1040,7 @@
     if (type === 'upgrade-business') detail = 'The upgrade adds $150 to eligible monthly profit. Resale value stays the same.';
     if (type === 'sell-business') detail = 'You receive the original purchase price. The business stops earning profit.';
     if (type === 'sell-investment') detail = 'The full holding is converted to cash at its current value.';
-    if (type === 'buy-investment') detail = 'Your holding changes in value as simulated prices move every five seconds in town.';
+    if (type === 'buy-investment') detail = 'Your dollar amount can buy part of a share. The exchange uses the price shown below.';
     if (type === 'deposit-savings') detail = 'The deposit moves cash to savings, where it can earn interest at the end of the month.';
     if (type === 'withdraw-savings') detail = 'The withdrawal moves money from savings back into spendable cash.';
     if (type === 'payday-advance') detail = `Interest accrues while you hold the loan. Any unpaid balance comes out of your paycheck when month ${state.month} closes.`;
@@ -1042,6 +1057,7 @@
     openDialog({
       title: offer.label,
       body: `${detail ? `<p>${detail}</p>` : ''}${rows([
+        ...(offer.sharePrice === undefined ? [] : [[type === 'buy-investment' ? 'Buy-in price per share' : 'Sell price per share', money(offer.sharePrice)]]),
         ['Cash change', signedMoney(offer.cashChange), tone(offer.cashChange)], ['Cash after trade', money(offer.cashAfter)],
         ...(interestAtDeadline !== null
           ? [['Interest at month end', money(interestAtDeadline), 'loss'],
@@ -1081,6 +1097,7 @@
         <li><strong>Earn delivery money.</strong> Take one order per month. Pickup costs packing supplies and one action. Follow the parcel marker to the customer and collect your payment before month end. Drop-off is free.</li>
         <li><strong>Use up to ${rules.actions} actions each month.</strong> Banking, buying or selling assets, and upgrading businesses each cost one action. Visiting, talking, and choosing produce are free.</li>
         <li><strong>Build your portfolio.</strong> Own up to ${rules.businessLimit} businesses and upgrade each once. Shops start earning the month after purchase. Each market posts its current and upcoming featured shop. Eligible featured shops earn ${rules.marketBonusPercent}% extra base profit. At the Stock Exchange, invest $100 or more in stocks or funds with real ticker symbols and simulated prices.</li>
+        <li><strong>Read the market trend.</strong> Bull markets tend to rise and bear markets tend to fall. There’s a small chance the trend reverses each trading day. Compare the current price with your average buy-in per share.</li>
         <li><strong>You have ${timePerMonth} per month.</strong> The clock and prices pause during conversations, guides, and surprise bills. In town, prices update every five seconds. Each month has ${rules.daysPerMonth} trading days. The market closes each day after ${rules.monthSeconds / rules.daysPerMonth} seconds of active play. Time running out or choosing End month at the Town Center takes you to payday.</li>
         <li><strong>Leave room for a surprise bill.</strong> One unexpected expense is charged to cash each month. You also earn ${money(rules.income)}, pay ${money(rules.expenses)} in living expenses, and get a random economic event.</li>
         <li><strong>Track what you borrow.</strong> The HUD shows what you owe on a payday loan. Repay the current balance at the Payday Counter. If you advance to month end with a loan, your paycheck covers the full payoff.</li>
