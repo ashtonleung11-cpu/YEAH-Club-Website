@@ -11,7 +11,8 @@ const Moneyverse = (() => {
     minimumInvestment: 10_000,
     firstMarketPrice: 10_000,
     marketTickMs: 5_000,
-    businessLimit: 2,
+    businessLimit: 3,
+    marketBonusPercent: 25,
     upgradeCost: 100_000,
     upgradeProfit: 15_000,
     savingsRate: 300,
@@ -24,7 +25,34 @@ const Moneyverse = (() => {
     cafe: { name: 'Café', price: 200_000, profit: 25_000, description: 'A neighborhood favorite. Its profits depend on how much customers spend.' },
     store: { name: 'Online Store', price: 300_000, profit: 40_000, description: 'Sell to customers online. Watch for competition and changes in demand.' },
     stand: { name: 'Market Stand', price: 120_000, profit: 15_000, description: 'Sell produce at Market Hall. A smaller purchase leaves more cash available for bills.' },
+    nursery: { name: 'Plant Nursery', market: 'farmers', price: 85_000, profit: 9_000, description: 'Grow herbs and young plants for gardeners and window boxes.' },
+    bakery: { name: 'Corner Bakery', market: 'farmers', price: 165_000, profit: 21_000, description: 'Bake rolls for the morning crowd and loaves for nearby shops.' },
+    bikes: { name: 'Bike Workshop', market: 'makers', price: 140_000, profit: 17_500, description: 'Repair commuter bikes and build racks for local vendors.' },
+    print: { name: 'Print Studio', market: 'makers', price: 240_000, profit: 31_000, description: 'Print posters, signs, and small runs of illustrated bookmarks.' },
   };
+
+  const localMarkets = {
+    farmers: {
+      name: 'Farmers Market',
+      orders: [
+        { id: 'seedlings', cargo: 'Herb seedlings', business: 'nursery', to: 'makers', supplies: 2_000, payment: 10_500 },
+        { id: 'rolls', cargo: 'Breakfast rolls', business: 'bakery', to: 'library', supplies: 4_500, payment: 18_000 },
+        { id: 'planters', cargo: 'Window-box plants', business: 'nursery', to: 'market', supplies: 3_500, payment: 15_000 },
+        { id: 'bread', cargo: 'Bread baskets', business: 'bakery', to: 'business', supplies: 6_000, payment: 24_000 },
+      ],
+    },
+    makers: {
+      name: 'Makers Market',
+      orders: [
+        { id: 'posters', cargo: 'Market posters', business: 'print', to: 'market', supplies: 4_000, payment: 20_000 },
+        { id: 'baskets', cargo: 'Bike baskets', business: 'bikes', to: 'farmers', supplies: 3_000, payment: 12_000 },
+        { id: 'bookmarks', cargo: 'Reading bookmarks', business: 'print', to: 'library', supplies: 2_500, payment: 14_000 },
+        { id: 'racks', cargo: 'Delivery racks', business: 'bikes', to: 'business', supplies: 6_500, payment: 25_000 },
+      ],
+    },
+  };
+  const deliveryOrders = Object.fromEntries(Object.values(localMarkets).flatMap(market =>
+    market.orders.map(order => [order.id, order])));
 
   // Keep the original three IDs so older positions and price histories still load.
   const investments = {
@@ -398,11 +426,32 @@ const Moneyverse = (() => {
     return [...simulatedMarketCloses(id), ...closes];
   }
 
+  function marketOrder(site, month) {
+    const orders = localMarkets[site].orders;
+    return orders[(month - 1) % orders.length];
+  }
+
+  function demandBonus(id, month) {
+    const business = businesses[id];
+    if (!business.market || marketOrder(business.market, month).business !== id) return 0;
+    return Math.round(business.profit * rules.marketBonusPercent / 100);
+  }
+
+  function monthlyDelivery(state, month = state.month) {
+    const pickup = state.transactions.find(tx => tx.month === month && tx.type === 'pickup-order');
+    if (!pickup) return null;
+    const order = deliveryOrders[pickup.orderId];
+    const receipt = state.transactions.find(tx => tx.month === month && tx.type === 'deliver-order' && tx.orderId === order.id);
+    return { ...order, from: pickup.id, supplies: -pickup.cashChange, payment: pickup.payment,
+      delivered: Boolean(receipt), net: pickup.cashChange + (receipt?.cashChange ?? 0) };
+  }
+
   function eligibleBusinesses(state) {
     return Object.entries(state.owned).flatMap(([id, owned]) => {
       if (owned.purchaseMonth >= state.month) return [];
-      const profit = businesses[id].profit + (owned.upgraded ? rules.upgradeProfit : 0);
-      return [{ id, profit }];
+      const bonus = demandBonus(id, state.month);
+      const profit = businesses[id].profit + (owned.upgraded ? rules.upgradeProfit : 0) + bonus;
+      return [{ id, profit, ...(bonus ? { demandBonus: bonus } : {}) }];
     });
   }
 
@@ -412,7 +461,7 @@ const Moneyverse = (() => {
     now = state.clock?.pausedAt ?? now;
     const buyingCoffee = type === 'buy-coffee' && id === 'coffee';
     const repayingPayday = type === 'repay-payday' && id === 'advance';
-    const usesAction = !buyingCoffee && !repayingPayday;
+    const usesAction = !buyingCoffee && !repayingPayday && type !== 'deliver-order';
     if (usesAction && state.actions < 1) return { error: 'You’ve used both actions this month.' };
     const business = Object.hasOwn(businesses, id) ? businesses[id] : null;
     const investment = Object.hasOwn(investments, id) ? investments[id] : null;
@@ -423,15 +472,31 @@ const Moneyverse = (() => {
     let debtAfter;
     let advanceTime;
     let paydayPayment;
+    let order;
 
     if (buyingCoffee) {
       if (!state.clock || now >= state.clock.deadline) return { error: 'The month has ended.' };
       if (coffeeTimeLeft(state, now) > 0) return { error: 'Wait for your current coffee boost to wear off.' };
       label = 'Buy coffee';
       cashChange = -coffee.price;
+    } else if (type === 'pickup-order' || type === 'deliver-order') {
+      if (!state.clock || now >= state.clock.deadline) return { error: 'The delivery deadline has passed.' };
+      const delivery = monthlyDelivery(state);
+      if (type === 'pickup-order') {
+        if (!Object.hasOwn(localMarkets, id)) return { error: 'Pick up an order at a market in Market Square.' };
+        if (delivery) return { error: 'You can take one delivery per month.' };
+        order = marketOrder(id, state.month);
+        cashChange = -order.supplies;
+        label = `Pick up ${order.cargo.toLowerCase()}`;
+      } else {
+        if (!delivery || delivery.delivered || delivery.to !== id) return { error: 'There is no order to deliver here.' };
+        order = delivery;
+        cashChange = delivery.payment;
+        label = `Deliver ${order.cargo.toLowerCase()}`;
+      }
     } else if (type === 'buy-business' && business) {
       if (owned) return { error: 'You already own this business.' };
-      if (Object.keys(state.owned).length >= rules.businessLimit) return { error: 'You can own up to two businesses.' };
+      if (Object.keys(state.owned).length >= rules.businessLimit) return { error: `You can own up to ${rules.businessLimit} businesses.` };
       label = `Buy ${business.name}`;
       cashChange = -business.price;
     } else if (type === 'upgrade-business' && business) {
@@ -497,6 +562,7 @@ const Moneyverse = (() => {
       ...(debtAfter !== undefined ? { debtAfter } : {}),
       ...(advanceTime !== undefined ? { advanceTime } : {}),
       ...(paydayPayment ? { paydayPayment } : {}),
+      ...(order ? { order } : {}),
     };
   }
 
@@ -545,7 +611,7 @@ const Moneyverse = (() => {
     return Math.round(principal * annualRate * months / 120_000);
   }
 
-  function transactionLabel({ type, id }) {
+  function transactionLabel({ type, id, orderId }) {
     switch (type) {
       case 'buy-business': return `Bought ${businesses[id].name}`;
       case 'sell-business': return `Sold ${businesses[id].name}`;
@@ -560,6 +626,8 @@ const Moneyverse = (() => {
       case 'borrow-loan': return 'Borrowed from the bank';
       case 'repay-loan': return 'Repaid bank loan';
       case 'buy-coffee': return 'Bought coffee';
+      case 'pickup-order': return `Packed ${deliveryOrders[orderId].cargo.toLowerCase()}`;
+      case 'deliver-order': return `Delivered ${deliveryOrders[orderId].cargo.toLowerCase()}`;
     }
   }
 
@@ -606,6 +674,8 @@ const Moneyverse = (() => {
     const repayment = offer.paydayPayment;
     const transaction = {
       month: state.month, type, id, cashChange: offer.cashChange,
+      ...(offer.order ? { orderId: offer.order.id } : {}),
+      ...(type === 'pickup-order' ? { payment: offer.order.payment } : {}),
       ...(repayment ? { paydayInterest: repayment.interest, paydayFee: repayment.fee } : {}),
     };
     return {
@@ -654,10 +724,10 @@ const Moneyverse = (() => {
       ? eligible[roll(random, 0, eligible.length - 1)].id
       : null;
 
-    const profits = eligible.map(({ id, profit: base }) => {
+    const profits = eligible.map(({ id, profit: base, demandBonus }) => {
       const bonus = id === target ? event.businessBonus : 0;
       const profit = Math.max(0, Math.round(base * (event.profitFactor ?? 1)) + bonus);
-      return { id, profit, eventChange: profit - base };
+      return { id, profit, eventChange: profit - base, ...(demandBonus ? { demandBonus } : {}) };
     });
     const businessProfit = profits.reduce((sum, row) => sum + row.profit, 0);
     const businessEvent = profits.reduce((sum, row) => sum + row.eventChange, 0);
@@ -700,6 +770,8 @@ const Moneyverse = (() => {
     }, 0);
     const cdPayout = matured.reduce((sum, deposit) => sum + deposit.principal, cdInterest);
     const settlement = rules.income - paydayRepayment - rules.expenses + businessProfit + cashEvent + cdPayout;
+    // Delivery supplies and payments already went through cash when the player traded.
+    const deliveryNet = monthlyDelivery(state)?.net ?? 0;
     const updated = {
       ...state,
       cash: state.cash + settlement,
@@ -718,10 +790,10 @@ const Moneyverse = (() => {
       month: state.month,
       eventId,
       target,
-      before: totals(state, closingTime).netWorth + surpriseCosts - gainsBeforeClose + (advance?.interest ?? 0) + earlyPaydayInterest,
+      before: totals(state, closingTime).netWorth + surpriseCosts - gainsBeforeClose + (advance?.interest ?? 0) + earlyPaydayInterest - deliveryNet,
       ...balance,
       failure,
-      cashChange: settlement - surpriseCosts,
+      cashChange: settlement - surpriseCosts + deliveryNet,
       livingExpenses: rules.expenses,
       cashEvent,
       incidentId,
@@ -766,14 +838,18 @@ const Moneyverse = (() => {
     const failure = state.reports.at(-1)?.failure ?? null;
     const recovered = state.reports.some(report => report.before - report.netWorth >= 35_000 && balance.netWorth >= report.before);
     const achievements = [];
+    const completedDeliveries = state.transactions.filter(tx => tx.type === 'deliver-order').length;
+    const deliveryEarnings = state.transactions.reduce((sum, tx) =>
+      tx.type === 'pickup-order' || tx.type === 'deliver-order' ? sum + tx.cashChange : sum, 0);
     if (netGain(balance.netWorth) >= 350_000) achievements.push('Wealth Builder');
     if (businessProfit >= 200_000) achievements.push('Business Tycoon');
     if (investmentChange >= 50_000) achievements.push('Investment Genius');
+    if (completedDeliveries >= 3) achievements.push('Market Courier');
     if (recovered) achievements.push('Comeback Champion');
     if (balance.netWorth > 0 && balance.debt === 0) achievements.push('Risk Manager');
     return {
       ...balance, businessProfit, investmentChange, bankInterest, loanInterest, paydayInterestPaid, paydayFees, surpriseCosts, failure,
-      businessCount: Object.keys(state.owned).length, achievements: failure ? [] : achievements,
+      businessCount: Object.keys(state.owned).length, completedDeliveries, deliveryEarnings, achievements: failure ? [] : achievements,
     };
   }
 
@@ -783,6 +859,13 @@ const Moneyverse = (() => {
     if (['buy-investment', 'sell-investment'].includes(item.type)) return Object.hasOwn(investments, item.id);
     if (['deposit-savings', 'withdraw-savings'].includes(item.type)) return item.id === 'savings';
     if (item.type === 'buy-coffee') return item.id === 'coffee' && item.cashChange < 0;
+    if (item.type === 'pickup-order' || item.type === 'deliver-order') {
+      if (!Object.hasOwn(deliveryOrders, item.orderId)) return false;
+      const order = deliveryOrders[item.orderId];
+      if (item.type === 'deliver-order') return item.id === order.to && item.cashChange > 0;
+      return item.id === businesses[order.business].market && item.cashChange < 0 &&
+        Number.isSafeInteger(item.payment) && item.payment > 0;
+    }
     if (item.type === 'payday-advance') return item.id === String(item.cashChange) && item.cashChange > 0;
     if (item.type === 'repay-payday') {
       return item.id === 'advance' &&
@@ -792,6 +875,24 @@ const Moneyverse = (() => {
     if (item.type === 'borrow-loan') return item.id === 'loan' && item.cashChange > 0;
     if (item.type === 'repay-loan') return item.id === 'loan' && item.cashChange < 0;
     return item.type === 'open-cd' && Object.hasOwn(certificates, item.id);
+  }
+
+  function validTransactions(transactions, month) {
+    const pickups = new Map();
+    for (const tx of transactions) {
+      if (!validTransaction(tx)) return false;
+      if (tx.type !== 'pickup-order' && tx.type !== 'deliver-order') continue;
+      if (tx.month < 1 || tx.month > month) return false;
+      if (tx.type === 'pickup-order') {
+        if (pickups.has(tx.month)) return false;
+        pickups.set(tx.month, tx);
+      } else {
+        const pickup = pickups.get(tx.month);
+        if (!pickup || tx.orderId !== pickup.orderId || tx.cashChange !== pickup.payment) return false;
+        pickups.set(tx.month, null);
+      }
+    }
+    return true;
   }
 
   function upgradeClockAndBills(saved) {
@@ -905,12 +1006,13 @@ const Moneyverse = (() => {
         Object.hasOwn(investments, id) && Number.isSafeInteger(closing?.price) && closing.price >= 0 && Number.isSafeInteger(closing.rate)))) &&
       validDailyCloses(report) &&
       (report.target === null || Object.hasOwn(businesses, report.target)) &&
-      Array.isArray(report.profits) && report.profits.every(row => row && Object.hasOwn(businesses, row.id) && Number.isSafeInteger(row.profit)) &&
+      Array.isArray(report.profits) && report.profits.every(row => row && Object.hasOwn(businesses, row.id) &&
+        Number.isSafeInteger(row.profit) && Number.isSafeInteger(row.demandBonus ?? 0) && (row.demandBonus ?? 0) >= 0) &&
       Array.isArray(report.returns) && report.returns.every(row => row && Object.hasOwn(investments, row.id) &&
         Number.isSafeInteger(row.rate) && Number.isSafeInteger(row.change)))) return null;
     const lastReport = saved.reports.at(-1);
     if (saved.phase !== 'report' && Boolean(lastReport?.failure) !== (saved.phase === 'failed')) return null;
-    if (!saved.transactions.every(validTransaction)) return null;
+    if (!validTransactions(saved.transactions, saved.month)) return null;
     upgradeClockAndBills(saved);
     for (const report of saved.reports) report.liquidBalance = liquidBalance(report);
     if (lastReport?.failure === 'cash-shortfall') {
@@ -932,7 +1034,9 @@ const Moneyverse = (() => {
   }
 
   return {
-    rules, businesses, investments, certificates, payday, coffee, incidents, poolIncident, events, failureMessages, newGame, startClock, pauseGame, resumeGame, isManuallyPaused, coffeeTimeLeft, chargeIncident, chargePoolRepair, totals,
+    rules, businesses, localMarkets, marketOrder, demandBonus, monthlyDelivery, investments, certificates, payday, coffee,
+    incidents, poolIncident, events, failureMessages, newGame, startClock, pauseGame, resumeGame, isManuallyPaused,
+    coffeeTimeLeft, chargeIncident, chargePoolRepair, totals,
     eligibleBusinesses, maturityMonth, interest, paydayInterest, paydayBalance, earlyPaydayRepayments, netGain, marketDay, marketPrices, advanceMarket, priceHistory, quote, trade, transactionLabel, endMonth, continueGame, results, load, save,
   };
 })();

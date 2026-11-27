@@ -148,6 +148,8 @@ kbd { display: inline-block; min-width: 1.25rem; padding: 1px 4px; border: 1px s
 .activity .cash-warning { padding: 9px; border-radius: 7px; line-height: 1.45; }
 .payday-reminder { margin-top: 8px; padding: 9px; }
 .payday-reminder h3 { font-size: .86rem; }
+.delivery-reminder { margin-top: 9px; padding: 9px 11px; border-left: 3px solid #9e7544; background: #f5ecd9; }
+.delivery-reminder h3 { font-size: .86rem; }
 .activity-list, .history ul, .returns, .achievements { list-style: none; margin: 0; padding: 0; }
 .activity-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; padding-block: 8px; border-bottom: 1px solid var(--line); font-size: .77rem; }
 .last-event { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -159,6 +161,18 @@ kbd { display: inline-block; min-width: 1.25rem; padding: 1px 4px; border: 1px s
 .save-warning { padding-top: 12px; color: var(--loss); font-size: .82rem; }
 
 .shop-list { display: grid; gap: 12px; margin-top: 12px; }
+.order-board { margin-bottom: 14px; padding: 13px 15px; border: 1px solid #ddcdab; border-radius: 10px; background: #fbf5e6; }
+.order-board h4 { margin: 0; font-size: 1.03rem; }
+.order-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin: 8px 0 4px; }
+.order-heading span { color: var(--muted); font-size: .76rem; }
+.order-board .ledger { margin-block: 8px; }
+.order-board .button { margin-top: 9px; }
+.order-list { display: grid; gap: 10px; margin-top: 10px; }
+.order-list > div { border-top: 1px solid #ddcdab; padding-top: 8px; }
+.order-list p + p { margin-top: 4px; }
+.market-forecast { margin-bottom: 14px; padding-left: 12px; border-left: 3px solid #89a36f; }
+.market-forecast h3, .order-board h3 { margin-bottom: 5px; }
+.order-board.dropoff { border-color: #afc69f; background: #e9f2dd; }
 .shop-card { border: 1px solid var(--line); border-radius: 12px; background: #fbfbf5; padding: 15px; }
 .shop-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
 .shop-heading h3 { font-size: 1.1rem; }

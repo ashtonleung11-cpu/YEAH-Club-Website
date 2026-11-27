@@ -29,10 +29,10 @@ export default function HowToPlayPage() {
         <article className="strategy-card">
           <span className="feature-icon mint"><Store size={24} aria-hidden="true" /></span>
           <h3>Build a business</h3>
-          <p>Own up to two businesses. Each begins generating profit the month after you buy it.</p>
+          <p>Choose from seven businesses and own up to three at once. Each starts earning the month after you buy it.</p>
           <div className="asset-row"><span>Neighborhood café<small>Base monthly profit of $250</small></span><strong>$2,000</strong></div>
           <div className="asset-row"><span>Online store<small>Base monthly profit of $400</small></span><strong>$3,000</strong></div>
-          <small className="card-footnote">Economic events can change a month’s profit.</small>
+          <small className="card-footnote">Each market features one shop per month. An eligible featured shop earns an extra 25% of its base profit before economic events.</small>
         </article>
         <article className="strategy-card">
           <span className="feature-icon blue"><TrendingUp size={24} aria-hidden="true" /></span>
@@ -55,6 +55,9 @@ export default function HowToPlayPage() {
       <div className="info-panel controls-panel">
         <div className="panel-heading"><Compass size={20} aria-hidden="true" /><h2>Getting around</h2></div>
         <Controls />
+        <h3>Find Market Square</h3>
+        <p>Follow the main road east past the Newsroom. The Farmers Market has a Plant Nursery and Corner Bakery. The Makers Market has a Bike Workshop and Print Studio.</p>
+        <p>Compare the two delivery jobs at Market Hall. Pick one up at its market and pay for packing supplies. Deliver before month end to collect the payment. Pickup costs one action and drop-off is free.</p>
       </div>
     </section>
     <section className="guide-cta"><div><h2>Try your first month</h2><p>Visit the Banker and decide how much cash to set aside for a surprise bill.</p></div><PlayLink>Go to MONEYVERSE</PlayLink></section>

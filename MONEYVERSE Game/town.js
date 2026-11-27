@@ -1,6 +1,6 @@
 /* Coordinates describe the same town for drawing, collision, and interaction. */
 const MoneyverseTown = (() => {
-  const width = 1440;
+  const width = 2000;
   const height = 720;
   const spawn = { x: 362, y: 400 };
   const radius = 10;
@@ -13,6 +13,8 @@ const MoneyverseTown = (() => {
     { id: 'market', name: 'Market Hall', person: 'Market Manager', x: 916, y: 61, w: 180, h: 110, roof: '#b16b36', wall: '#ffe9ad', outfit: '#83512b', skin: '#b58462' },
     { id: 'newsroom', name: 'Newsroom', person: 'Editor', x: 1192, y: 61, w: 180, h: 110, roof: '#546b88', wall: '#e1edf6', outfit: '#435977', skin: '#d99d73' },
     { id: 'library', name: 'Community Library', person: 'Librarian', x: 866, y: 370, w: 184, h: 110, roof: '#687649', wall: '#f0e9c7', outfit: '#6d4e75', skin: '#ab6f4e' },
+    { id: 'farmers', name: 'Farmers Market', person: 'Farmers Market Grower', x: 1490, y: 61, w: 186, h: 110, roof: '#477754', wall: '#f4dfac', outfit: '#587848', skin: '#b47b52', stall: true },
+    { id: 'makers', name: 'Makers Market', person: 'Makers Market Organizer', x: 1776, y: 61, w: 186, h: 110, roof: '#925849', wall: '#eed5b0', outfit: '#565882', skin: '#daaa7d', stall: true },
   ].map(site => ({ ...site, doorX: site.x + site.w / 2, doorY: site.y + site.h + 6, npcY: site.y + site.h + 51 }));
   const center = { id: 'town', name: 'Town Center', x: 400, y: 360 };
   const trees = [
@@ -20,6 +22,8 @@ const MoneyverseTown = (() => {
     [830, 118], [881, 204], [1146, 109], [1412, 112], [1409, 214], [775, 496],
     [184, 497], [246, 555], [110, 594], [45, 673], [318, 680], [496, 506], [579, 674],
     [817, 674], [1082, 673], [1264, 667], [1404, 652], [1171, 373], [1344, 365], [1400, 462],
+    [1457, 103], [1727, 107], [1980, 156], [1481, 447], [1562, 523], [1745, 468], [1921, 440], [1979, 539],
+    [1502, 672], [1741, 663], [1954, 671],
   ];
   const pool = { x: 1122, y: 400, w: 250, h: 124 };
   const coffeeStand = { id: 'coffee', name: 'Coffee Stand', x: 1047, y: 535 };
@@ -27,10 +31,12 @@ const MoneyverseTown = (() => {
   const paydayCounter = { id: 'payday', name: 'Payday Counter', x: 817, y: 225 };
   const paydayBooth = { x: paydayCounter.x - 45, y: paydayCounter.y - 61, w: 90, h: 54 };
   const wayfinding = [
-    { x: 700, y: 322, text: 'Market Row →' },
+    { x: 700, y: 322, text: 'Market Row & Square →' },
     { x: 1042, y: 340, text: '↓ Library & Pond Park' },
     { x: 1190, y: 548, text: 'Pool ↑' },
     { x: 676, y: 570, text: '← Town Center' },
+    { x: 1354, y: 322, text: 'Market Square →' },
+    { x: 1725, y: 320, text: '← Farmers   Makers →' },
   ];
   const secrets = [
     { id: 'acorn-ledger', secret: true, x: 133, y: 403, color: '#956c42', title: 'The Acorn Ledger', text: 'A squirrel’s ledger lists one acorn in, one acorn out, and a note: “Diversify into walnuts.”' },
@@ -107,12 +113,13 @@ const MoneyverseTown = (() => {
   }
 
   function districtAt({ x, y }) {
+    if (x >= 1440) return 'Market Square';
     if (x < 800) return y < 460 ? 'Downtown' : 'South Walk';
     if (y < 350) return 'Market Row';
     return x < 1100 ? 'Library Walk' : 'Pond Park';
   }
 
-  function draw(ctx, terrain, view, player, facing, stride, target) {
+  function draw(ctx, terrain, view, player, facing, stride, target, deliveryTo) {
     const box = (color, x, y, w, h) => {
       ctx.fillStyle = color;
       ctx.fillRect(Math.round(x), Math.round(y), w, h);
@@ -152,6 +159,58 @@ const MoneyverseTown = (() => {
       }
       box('#3a4841', doorX - 10, y + 87, 20, 23);
       box('#e7cf88', doorX + 4, y + 99, 2, 2);
+    }
+
+    function marketStall(site) {
+      const { x, y, w, h, doorX, roof, wall } = site;
+      shadow(doorX, y + h, w / 2, 8);
+      box('#926f48', x + 12, y + 30, w - 24, 68);
+      box(wall, x + 16, y + 34, w - 32, 57);
+      for (const offset of [12, w - 17]) box('#725639', x + offset, y + 32, 5, 73);
+      box(roof, x + 8, y + 5, w - 16, 13);
+      box(roof, x + 3, y + 14, w - 6, 14);
+      for (let i = 0; i < 10; i++) {
+        const stripe = i % 2 ? '#fff2ca' : roof;
+        box(stripe, x + 3 + i * 18, y + 21, 18, 15);
+        box(stripe, x + 5 + i * 18, y + 36, 14, 5);
+      }
+      box('#fff8e9', x + 22, y + 45, w - 44, 18);
+      label(site.name, doorX, y + 58, '#27392d', 13);
+      if (site.id === 'farmers') {
+        for (const dx of [26, 43, 60]) {
+          box('#a56847', x + dx, y + 75, 12, 10);
+          box('#55844f', x + dx + 4, y + 65, 4, 11);
+          box('#739858', x + dx, y + 68, 12, 4);
+        }
+        for (const dx of [109, 124, 139]) {
+          box('#b67e47', x + dx, y + 72, 10, 14);
+          box('#f4ca80', x + dx + 2, y + 69, 7, 13);
+          box('#c89456', x + dx + 3, y + 73, 5, 2);
+        }
+      } else {
+        for (const dx of [31, 55]) {
+          ctx.strokeStyle = '#424c52';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x + dx, y + 78, 7, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        box('#557f83', x + 31, y + 74, 24, 3);
+        box('#435864', x + 50, y + 68, 4, 8);
+        for (const [dx, color] of [[111, '#5c8989'], [125, '#b86455'], [139, '#b58e43']]) {
+          box(color, x + dx, y + 68, 12, 17);
+          box('#f5e9c9', x + dx + 2, y + 72, 8, 3);
+        }
+      }
+      box('#755537', x + 10, y + 85, w - 20, 7);
+      box('#ae8055', x + 15, y + 92, w - 30, 13);
+      box('#d7b787', x + 22, y + 96, w - 44, 3);
+    }
+
+    function parcel(x, y) {
+      box('#694526', x, y, 14, 11);
+      box('#cd935c', x + 1, y + 1, 12, 8);
+      box('#f6db91', x + 6, y + 1, 3, 8);
     }
 
     function drawPaydayCounter() {
@@ -214,13 +273,14 @@ const MoneyverseTown = (() => {
         box('#263331', x + 2 + offset, y - 24, 2, 2);
       }
       if (you) {
+        if (deliveryTo) parcel(x + 3, y - 14);
         box('#204156', x - 15, y - 51, 30, 14);
         label('YOU', x, y - 40, '#ffffff', 9);
       }
     }
 
     const layer = [
-      ...buildings.map(site => ({ y: site.y + site.h, paint: () => house(site) })),
+      ...buildings.map(site => ({ y: site.y + site.h, paint: () => site.stall ? marketStall(site) : house(site) })),
       ...trees.map(([x, y]) => ({ y, paint: () => tree(x, y) })),
       ...buildings.map(site => ({ y: site.npcY, paint: () => {
         person(site.doorX, site.npcY, site.outfit, site.skin);
@@ -228,6 +288,11 @@ const MoneyverseTown = (() => {
         const w = site.person.length * 6 + 15;
         box(active ? '#173b2e' : '#fff8e9', site.doorX - w / 2, site.npcY - 51, w, 15);
         label(site.person, site.doorX, site.npcY - 40, active ? '#ffffff' : '#213729', 10);
+        if (site.id === deliveryTo) {
+          box('#664c32', site.doorX + 20, site.npcY - 30, 3, 23);
+          box('#fff1bc', site.doorX + 20, site.npcY - 32, 22, 16);
+          parcel(site.doorX + 24, site.npcY - 30);
+        }
       } })),
       ...wayfinding.map(({ x, y, text }) => ({ y, paint: () => {
         const w = text.length * 6 + 14;
@@ -267,6 +332,11 @@ const MoneyverseTown = (() => {
     box('#bfd5a0', 0, 463, width, height - 463);
     box('#dce5ae', 794, 22, width - 794, 298);
     box('#b5d1a2', 1094, 353, 318, 215);
+    box('#c4c594', 1440, 37, width - 1458, 308);
+    box('#e8ddbb', 1445, 42, width - 1468, 298);
+    for (let x = 1455; x < width - 30; x += 46) {
+      for (let y = 56; y < 340; y += 34) box('#ddd0aa', x + (y % 3) * 5, y, 15, 2);
+    }
     box('#b9ce97', 0, 0, width, 22);
     box('#abc695', 0, height - 16, width, 16);
     for (let i = 0; i < 235; i++) {
@@ -281,6 +351,7 @@ const MoneyverseTown = (() => {
     path(paydayCounter.x - 22, paydayBooth.y + paydayBooth.h, 44, 33);
     path(803, 317, 54, 254);
     path(1085, 317, 34, 254);
+    path(1699, 317, 48, 255);
     for (const site of buildings) {
       const { doorX, y, h, id } = site;
       const roadY = id === 'library' ? 571 : 251;
@@ -302,7 +373,7 @@ const MoneyverseTown = (() => {
     for (let step = 0; step < 3; step++) {
       box('#cce4d7', poolSteps, y + h - 17 + step * 6, 24, 3);
     }
-    for (const [benchX, benchY] of [[1155, 549], [765, 639], [1387, 390]]) {
+    for (const [benchX, benchY] of [[1155, 549], [765, 639], [1387, 390], [1517, 327], [1880, 327]]) {
       box('#795f3f', benchX - 14, benchY - 6, 28, 8);
       box('#c09463', benchX - 14, benchY - 7, 28, 3);
       box('#795f3f', benchX - 11, benchY + 2, 4, 4);
@@ -316,7 +387,7 @@ const MoneyverseTown = (() => {
     return terrain;
   }
 
-  function mount(stage, { position, active, speedMultiplier, onInteract, onPosition, onEnterPool }) {
+  function mount(stage, { position, deliveryTo, active, speedMultiplier, onInteract, onPosition, onEnterPool }) {
     const canvas = stage.querySelector('canvas');
     const prompt = stage.querySelector('#town-prompt');
     const district = stage.querySelector('#town-district');
@@ -361,7 +432,7 @@ const MoneyverseTown = (() => {
         x: Math.round(Math.max(0, Math.min(width - viewWidth, player.x - viewWidth / 2))),
         y: Math.round(Math.max(0, Math.min(height - viewHeight, player.y - viewHeight / 2))),
       };
-      draw(ctx, terrain, view, player, facing, held.size ? Math.floor(now / 110) % 2 ? 2 : -2 : 0, target);
+      draw(ctx, terrain, view, player, facing, held.size ? Math.floor(now / 110) % 2 ? 2 : -2 : 0, target, deliveryTo);
     }
 
     function resize() {
@@ -471,6 +542,11 @@ const MoneyverseTown = (() => {
     return {
       pause,
       interact,
+      setDeliveryDestination(site) {
+        if (site === deliveryTo) return;
+        deliveryTo = site;
+        paint();
+      },
       focus: () => canvas.focus({ preventScroll: true }),
       dispose() {
         // Callers save or reset state before replacing the play surface.

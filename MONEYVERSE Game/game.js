@@ -1,5 +1,5 @@
 (() => {
-  const { rules, businesses, investments, certificates, payday, coffee, incidents, poolIncident, events, failureMessages } = Moneyverse;
+  const { rules, businesses, localMarkets, investments, certificates, payday, coffee, incidents, poolIncident, events, failureMessages } = Moneyverse;
   const app = document.querySelector('#app');
   const service = document.querySelector('#service');
   const pauseDialog = document.querySelector('#pause-dialog');
@@ -34,9 +34,21 @@
     },
     market: {
       title: 'Market Manager',
-      service: 'View Market Stand',
+      service: 'Visit Market Hall',
       quote: 'A lower price can leave you enough cash to handle bills or buy a second business.',
-      tip: 'The Market Stand costs $1,200 and normally earns $150 a month starting the month after you buy it.',
+      tip: 'The Market Stand costs $1,200. Our delivery board also lists both jobs available past the Newsroom in Market Square.',
+    },
+    farmers: {
+      title: 'Farmers Market Grower',
+      service: 'Browse the Farmers Market',
+      quote: 'Some mornings I sell every tray of herbs before the bread comes out of the oven. Other mornings everyone is here for rolls.',
+      tip: 'Check which shop is in demand next month before you buy. For cash this month, take a delivery from the board.',
+    },
+    makers: {
+      title: 'Makers Market Organizer',
+      service: 'Browse the Makers Market',
+      quote: 'My first poster order looked like easy money until I added up the tubes, tape, and delivery costs.',
+      tip: 'Compare the payment with what you spend to pack the order. The customer pays when you arrive with the goods.',
     },
     library: {
       title: 'Librarian',
@@ -180,9 +192,13 @@
     const incident = state.clock?.charged ? incidents[state.clock.incidentId] : null;
     const poolRepair = state.poolRepair?.month === state.month ? state.poolRepair : null;
     const advance = Moneyverse.paydayBalance(state);
+    const delivery = Moneyverse.monthlyDelivery(state);
     const previous = state.reports.find(report => report.month === state.month - 1);
     return `<aside class="activity" id="game-activity">
       <h2>This month</h2>
+      ${state.phase === 'playing' && delivery && !delivery.delivered ? `<section class="delivery-reminder">
+        <h3>On delivery</h3><p><strong>${delivery.cargo}</strong> → ${services[delivery.to].title}</p>
+        <p>Arrive before month end to collect ${money(delivery.payment)}.</p></section>` : ''}
       ${previous?.liquidBalance < 0 ? `<p class="cash-warning">${liquidShortfallWarning(previous)}</p>` : ''}
       ${advance ? `<section class="inset payday-reminder" aria-labelledby="payday-reminder-title">
         <h3 id="payday-reminder-title">Payday loan</h3>
@@ -224,7 +240,8 @@
   }
 
   function businessDistrict(ids) {
-    return `<p>Businesses earn monthly cash and keep their purchase price as asset value.</p>
+    const ownedCount = Object.keys(state.owned).length;
+    return `<p>Business slots used <strong>${ownedCount} / ${rules.businessLimit}</strong>. Each shop starts paying the month after purchase.</p>
       <div class="shop-list">${ids.map(id => {
         const business = businesses[id];
         const owned = state.owned[id];
@@ -235,7 +252,7 @@
         return `<section class="shop-card">
           <div class="shop-heading"><h3>${business.name}</h3><span class="tag${owned ? ' owned' : ''}">${owned ? (owned.upgraded ? 'Upgraded' : 'Owned') : money(business.price)}</span></div>
           <p>${business.description}</p>
-          <p class="shop-fact">${money(profit)} per month <span>before events</span></p>
+          <p class="shop-fact">${money(profit)} per month <span>before ${business.market ? 'market bonuses and ' : ''}events</span></p>
           ${!owned || wait ? `<p class="small-note">${timing}</p>` : ''}
           ${!owned && state.actions > 0 && state.cash < business.price ? '<p class="small-note loss">You don’t have enough cash for this business.</p>' : ''}
           ${owned && !owned.upgraded && state.actions > 0 && state.cash < rules.upgradeCost ? '<p class="small-note loss">You need $1,000 in cash to upgrade.</p>' : ''}
@@ -244,6 +261,50 @@
             : tradeButton('buy-business', id, `Buy for ${money(business.price)}`, 'primary')}</div>
         </section>`;
       }).join('')}</div>`;
+  }
+
+  function marketHall() {
+    return `<section class="order-board"><h3>Delivery board</h3>
+      <p>Both markets are east of the Newsroom. You can pick up one job per month. Packing costs come out of your cash.</p>
+      <div class="order-list">${Object.entries(localMarkets).map(([site, market]) => {
+        const order = Moneyverse.marketOrder(site, state.month);
+        return `<div><h4>${order.cargo}</h4><p>${market.name} → ${services[order.to].title}</p>
+          <p>Spend ${money(order.supplies)} for supplies. Earn <strong>${money(order.payment - order.supplies)} net</strong> if delivered.</p></div>`;
+      }).join('')}</div></section>${businessDistrict(['stand'])}`;
+  }
+
+  function localMarket(site) {
+    const order = Moneyverse.marketOrder(site, state.month);
+    const delivery = Moneyverse.monthlyDelivery(state);
+    const pickup = Moneyverse.quote(state, 'pickup-order', site);
+    const next = Moneyverse.marketOrder(site, state.month + 1);
+    const stallIds = Object.keys(businesses).filter(id => businesses[id].market === site);
+    const nextForecast = state.month < rules.months ? ` Next month the bonus goes to the <strong>${businesses[next.business].name}</strong>.` : '';
+    return `<section class="order-board"><h3>Delivery job</h3>
+      <div class="order-heading"><h4>${order.cargo}</h4><span>Month ${state.month}</span></div>
+      <p>Take this order to the <strong>${services[order.to].title}</strong> before month end.</p>
+      ${rows([['Packing supplies', money(order.supplies)], ['Payment on delivery', money(order.payment)],
+        ['Net earnings', signedMoney(order.payment - order.supplies), 'gain']])}
+      ${delivery ? `<p>${delivery.delivered ? 'You finished this month’s delivery.' : `You’re carrying ${delivery.cargo.toLowerCase()} to the ${services[delivery.to].title}.`}</p>` :
+        `<p>Pickup uses one action. Drop-off is free. A missed delivery earns no payment.</p>
+        ${tradeButton('pickup-order', site, 'Pick up order', 'primary')}
+        ${pickup.error ? `<p class="small-note">${pickup.error}</p>` : ''}`}</section>
+      <section class="market-forecast"><h3>Customer demand</h3>
+        <p>The <strong>${businesses[order.business].name}</strong> earns an extra ${money(Moneyverse.demandBonus(order.business, state.month))}
+        this month if it was open before the month began. That’s ${rules.marketBonusPercent}% of its base profit.${nextForecast}</p></section>
+      ${businessDistrict(stallIds)}`;
+  }
+
+  function deliveryDropoff(site) {
+    const job = Moneyverse.monthlyDelivery(state);
+    if (!job || job.delivered || job.to !== site) return '';
+    return `<section class="order-board dropoff"><h3>Delivery drop-off</h3><p>The customer is ready for your ${job.cargo.toLowerCase()}.</p>
+      ${tradeButton('deliver-order', site, `Deliver and collect ${money(job.payment)}`, 'primary')}</section>`;
+  }
+
+  function deliveryDestination() {
+    const job = Moneyverse.monthlyDelivery(state);
+    return job && !job.delivered ? job.to : null;
   }
 
   function moneyForm({ type, id, name, verb, minimum, max, disabled = false }) {
@@ -506,7 +567,7 @@
             <p class="town-keys" id="town-keys"><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Move</span><span><kbd>E</kbd> Interact</span><span class="town-touch-hint">Hold a direction button to move</span></p>
             <button type="button" class="button subtle pause-button" data-action="pause" aria-keyshortcuts="Escape"><span aria-hidden="true">Ⅱ</span> Pause</button>
           </div>
-          <canvas width="800" height="460" tabindex="0" aria-label="Top-down town with Downtown, Market Row, Library Walk, and Pond Park" aria-describedby="town-keys town-district town-prompt">Your browser needs canvas support to display the town.</canvas>
+          <canvas width="800" height="460" tabindex="0" aria-label="Top-down town with Downtown, Market Row, Library Walk, Pond Park, and Market Square east of the Newsroom" aria-describedby="town-keys town-district town-prompt">Your browser needs canvas support to display the town.</canvas>
           <div class="town-controls">
             <p id="town-prompt" role="status"></p>
             <div class="touch-move" role="group" aria-label="Move character">
@@ -528,7 +589,9 @@
     bank: { title: 'Bank', content: bank },
     payday: { title: 'Payday Counter', content: paydayCounter },
     exchange: { title: 'Stock Exchange', content: stockExchange },
-    market: { title: 'Market Hall', content: () => businessDistrict(['stand']) },
+    market: { title: 'Market Hall', content: marketHall },
+    farmers: { title: localMarkets.farmers.name, content: () => localMarket('farmers') },
+    makers: { title: localMarkets.makers.name, content: () => localMarket('makers') },
     library: { title: 'Community Library', content: library },
     newsroom: { title: 'Economic Archive', content: newsroom },
   };
@@ -545,16 +608,18 @@
         <h2 id="service-title" tabindex="-1">${title}</h2>
         <p class="service-status">Cash ${money(state.cash)} <span aria-hidden="true">·</span> Actions left ${state.actions} / ${rules.actions} <span aria-hidden="true">·</span> ${countdown()} left (paused)</p>
       </div>
-      <div class="dialog-body">${body}${feedback ? `<p class="service-notice" role="status">${feedback}</p>` : ''}</div>
+      <div class="dialog-body">${deliveryDropoff(site)}${body}${feedback ? `<p class="service-notice" role="status">${feedback}</p>` : ''}</div>
       <div class="dialog-actions">
         <button class="button subtle" data-action="close-service">Back to town</button>
-        ${showMenu ? '' : `<button class="button primary" data-action="service-menu">${npc.service} →</button>`}
+        ${showMenu ? '' : `<button class="button primary" data-action="service-menu">${npc.service} <span aria-hidden="true">→</span></button>`}
       </div>`;
     if (!service.open) service.showModal();
     if (site === 'coffee') refreshCoffee();
     paintMarketChart();
     service.scrollTop = 0;
-    (showMenu ? service.querySelector('#service-title') : service.querySelector('[data-action="service-menu"]')).focus({ preventScroll: true });
+    const firstControl = service.querySelector('[data-type="deliver-order"]') ??
+      service.querySelector(showMenu ? '#service-title' : '[data-action="service-menu"]');
+    firstControl.focus({ preventScroll: true });
   }
 
   function refreshService(feedback, preserveAmounts = false) {
@@ -584,6 +649,8 @@
         ${rows(balanceSheetRows(result))}
         <h2>Across your run</h2>
         ${rows([['Businesses still owned', result.businessCount], ['Total business profit', money(result.businessProfit)],
+          ...(result.completedDeliveries || result.deliveryEarnings ? [['Market orders delivered', result.completedDeliveries],
+            ['Net delivery earnings', signedMoney(result.deliveryEarnings), tone(result.deliveryEarnings)]] : []),
           ['Total investment gain or loss', signedMoney(result.investmentChange), tone(result.investmentChange)],
           ['Bank interest earned', money(result.bankInterest)],
           ...(result.loanInterest ? [['Interest on previous bank loan', money(result.loanInterest), 'loss']] : []),
@@ -620,6 +687,7 @@
     if (stage) {
       town = MoneyverseTown.mount(stage, {
         position: state.player,
+        deliveryTo: deliveryDestination(),
         active: () => roundActive() && !isPaused() && Date.now() < state.clock.deadline && !service.open && !dialog.open && !incidentDialog.open,
         speedMultiplier: () => Moneyverse.coffeeTimeLeft(state) > 0 ? coffee.speed : 1,
         onInteract: visit,
@@ -639,6 +707,7 @@
     app.querySelector('#game-hud').outerHTML = dashboard(Moneyverse.totals(state));
     app.querySelector('#game-activity').outerHTML = activity();
     app.querySelector('#notice').textContent = notice;
+    town?.setDeliveryDestination(deliveryDestination());
   }
 
   function refreshMarketHud() {
@@ -871,6 +940,8 @@
     const score = Moneyverse.netGain(report.netWorth);
     const failure = report.failure ? failureMessages[report.failure] : '';
     const paidEarly = Moneyverse.earlyPaydayRepayments(state, report.month);
+    const delivery = Moneyverse.monthlyDelivery(state, report.month);
+    const featured = report.profits.filter(row => row.demandBonus > 0);
     const balanceStatus = failure
       ? `<section class="event-card cash-warning"><h3>Game over</h3><p>${failure}</p></section>`
       : current && !finalMonth && report.liquidBalance < 0
@@ -887,12 +958,17 @@
             ...(paidEarly.interest ? [['Interest included', money(paidEarly.interest)]] : []),
             ...(paidEarly.fee ? [['Fee included', money(paidEarly.fee)]] : [])])}
         </section>` : ''}
+        ${delivery ? `<section class="order-board"><h3>${delivery.delivered ? 'Order delivered' : 'Delivery expired'}</h3>
+          <p>${delivery.cargo} from the ${localMarkets[delivery.from].name} to the ${services[delivery.to].title}.</p>
+          <p>${delivery.delivered ? `You collected ${money(delivery.payment)}.` : 'The customer’s deadline passed.'}
+          Packing cost ${money(delivery.supplies)}.</p></section>` : ''}
         <h3>Monthly breakdown</h3>
         ${rows([['Regular income', signedMoney(rules.income), 'gain'],
           ...(report.paydayRepayment ? [[report.paydayFee ? `Payday repayment from paycheck (${money(report.paydayFee)} fee included)` :
             `Payday repayment from paycheck (${money(report.paydayInterest ?? 0)} interest included)`, signedMoney(-report.paydayRepayment), 'loss']] : []),
           ['Living expenses', signedMoney(-report.livingExpenses), 'loss'],
           ['Business profit', signedMoney(report.businessProfit), tone(report.businessProfit)], ['Cash from event', signedMoney(report.cashEvent), tone(report.cashEvent)],
+          ...(delivery ? [['Net delivery earnings', signedMoney(delivery.net), tone(delivery.net)]] : []),
           ...(incident ? [['Surprise bill', signedMoney(-report.incidentCost), 'loss']] : []),
           ...(poolRepair ? [['Pool phone repair', signedMoney(-poolRepair.cost), 'loss']] : []),
           ...(report.cdPayout ? [['Matured CD payout to cash', signedMoney(report.cdPayout), 'gain']] : []),
@@ -903,6 +979,7 @@
           ...(report.cdInterest ? [['Interest included in CD payout', signedMoney(report.cdInterest), 'gain']] : [])])}
         ${report.returns.length ? `<ul class="returns">${report.returns.map(row => `<li>${investments[row.id].name}: <strong class="${tone(row.change)}">${rate(row.rate)} (${signedMoney(row.change)})</strong></li>`).join('')}</ul>` : ''}
         ${reportMarketCloses(report)}
+        ${featured.map(row => `<p class="small-note">Customer demand added ${money(row.demandBonus)} to the ${businesses[row.id].name}’s profit before the economic event.</p>`).join('')}
         <div class="report-totals">${rows([...balanceSheetRows(report), ['Gain vs. starting $5,000', signedMoney(score), tone(score)]])}</div>`,
       label: current ? (finalMonth || failure ? 'See final results' : `Continue to month ${report.month + 1}`) : 'Close report',
       kind: current ? 'report' : 'info',
@@ -917,6 +994,8 @@
     const offer = Moneyverse.quote(state, type, id, amount);
     if (offer.error) return offer.error;
     let detail = '';
+    if (type === 'pickup-order') detail = `Spend ${money(offer.order.supplies)} on packing supplies and take the ${offer.order.cargo.toLowerCase()} to the ${services[offer.order.to].title}. Deliver before month end to collect ${money(offer.order.payment)}. Supplies are spent even if you miss the deadline.`;
+    if (type === 'deliver-order') detail = 'Hand the order to the customer and collect the agreed payment. Drop-off uses no monthly action.';
     if (type === 'buy-business') detail = state.month === rules.months
       ? 'The business will count toward your final net worth. The game ends before it can earn profit.'
       : `The business starts earning profit in month ${state.month + 1}.`;
@@ -936,6 +1015,7 @@
     }
 
     const interestAtDeadline = offer.advanceTime === undefined ? null : Moneyverse.paydayInterest(offer.debtAfter, offer.advanceTime);
+    const confirmLabels = { 'pickup-order': 'Confirm pickup', 'deliver-order': 'Confirm delivery', 'repay-payday': 'Confirm repayment' };
     openDialog({
       title: offer.label,
       body: `${detail ? `<p>${detail}</p>` : ''}${rows([
@@ -946,7 +1026,7 @@
           : offer.debtAfter !== undefined ? [['Remaining loan balance', money(offer.debtAfter)]] : []),
         ['Actions left afterward', offer.actionsAfter],
       ])}`,
-      label: type === 'repay-payday' ? 'Confirm repayment' : 'Confirm trade',
+      label: confirmLabels[type] ?? 'Confirm trade',
       cancel: true,
       confirm: () => {
         const result = Moneyverse.trade(state, type, id, amount);
@@ -974,9 +1054,10 @@
       body: `<ol class="instructions">
         <li><strong>${touch ? 'Hold a direction button to move.' : 'Explore with WASD or the arrow keys.'}</strong> Walk up to a person or the Town Center sign and ${touch ? 'tap Interact' : 'press E'} when prompted. ${touch ? 'Tap Pause to pause while exploring.' : 'Press Esc to close a menu or pause while exploring.'}</li>
         <li><strong>Start with $5,000.</strong> Visit the Business Owner to buy or manage businesses, the Banker to save or open a CD, and the Investment Advisor to trade.</li>
-        <li><strong>Explore beyond Downtown.</strong> Head east for the Payday Counter, Market Hall, and the Newsroom. Take the paths south to the Community Library and Pond Park.</li>
+        <li><strong>Explore beyond Downtown.</strong> Market Hall lists this month’s delivery jobs. Keep walking east past the Newsroom to find the Farmers Market and Makers Market. The library and Pond Park are south of the main road.</li>
+        <li><strong>Earn delivery money.</strong> Take one order per month. Pickup costs packing supplies and one action. Follow the parcel marker to the customer and collect your payment before month end. Drop-off is free.</li>
         <li><strong>Use up to two actions each month.</strong> Banking, business, and investment transactions each cost one action. Visiting, talking, and checking balances are free.</li>
-        <li><strong>Build your portfolio.</strong> Own up to two businesses, which start earning the month after purchase. You can upgrade each once. At the Stock Exchange, invest $100 or more in stocks, a stock fund, or a bond fund. Quotes use real ticker symbols and simulated prices.</li>
+        <li><strong>Build your portfolio.</strong> Own up to ${rules.businessLimit} businesses and upgrade each once. Shops start earning the month after purchase. Each market posts its current and upcoming featured shop. Eligible featured shops earn ${rules.marketBonusPercent}% extra base profit. At the Stock Exchange, invest $100 or more in stocks or funds with real ticker symbols and simulated prices.</li>
         <li><strong>You have ${timePerMonth} per month.</strong> The clock and prices pause during conversations, guides, and surprise bills. In town, prices update every five seconds. Each month has ${rules.daysPerMonth} trading days. The market closes each day after ${rules.monthSeconds / rules.daysPerMonth} seconds of active play. Time running out or choosing End month at the Town Center takes you to payday.</li>
         <li><strong>Leave room for a surprise bill.</strong> One unexpected expense is charged to cash each month. You also earn ${money(rules.income)}, pay ${money(rules.expenses)} in living expenses, and get a random economic event.</li>
         <li><strong>Track what you borrow.</strong> The HUD shows what you owe on a payday loan. Repay the current balance at the Payday Counter. If you advance to month end with a loan, your paycheck covers the full payoff.</li>
@@ -1073,9 +1154,11 @@
       }
       case 'end-month': {
         const advance = Moneyverse.paydayBalance(state);
+        const delivery = Moneyverse.monthlyDelivery(state);
         openDialog({
           title: `End month ${state.month}?`,
           body: `<p>Your monthly finances will settle, including any surprise bill that hasn’t arrived yet. The market will simulate the remaining trading days, which can change your investment values.${state.actions ? ' Any unused actions expire.' : ''}</p>
+            ${delivery && !delivery.delivered ? `<p>Your <strong>${delivery.cargo.toLowerCase()}</strong> order will expire. You’ve spent ${money(delivery.supplies)} on supplies and will miss the ${money(delivery.payment)} payment.</p>` : ''}
             ${advance ? `<p>Your paycheck will automatically repay <strong>${money(advance.dueAtDeadline)}</strong> to the Payday Counter. To repay the current balance, visit the Payday Counter before ending the month.</p>` : ''}`,
           label: `End month ${state.month}`,
           cancel: true,
