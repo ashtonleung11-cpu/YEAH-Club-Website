@@ -20,6 +20,19 @@ const store = () => {
   return { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
 };
 
+test('the local schedule shows the next hourly rotation and rolls both email windows forward', () => {
+  const rotation = Date.UTC(2026, 10, 27, 18);
+  const before = tools.codeSchedule(rotation - 1);
+  assert.deepEqual([...before.currentWindow], [rotation - 3_600_000, rotation - 2_700_000]);
+  assert.deepEqual([...before.nextWindow], [rotation, rotation + 900_000]);
+  assert.equal(before.secondsUntilNext, 1);
+
+  const after = tools.codeSchedule(rotation);
+  assert.deepEqual([...after.currentWindow], [...before.nextWindow]);
+  assert.deepEqual([...after.nextWindow], [rotation + 3_600_000, rotation + 4_500_000]);
+  assert.equal(after.secondsUntilNext, 3600);
+});
+
 test('the developer unlock expires at the real hour and the test and regular saves use separate keys', () => {
   assert.equal(tools.unlock(99, start), false);
   assert.equal(tools.unlock(1000, start), true);

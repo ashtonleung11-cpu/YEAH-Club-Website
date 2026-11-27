@@ -10,6 +10,7 @@
   const testMode = MoneyverseDeveloper.testTab();
   const testSaveKey = testMode ? MoneyverseDeveloper.saveKey : undefined;
   const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
+  const localTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   const money = cents => currency.format(cents / 100);
   const signedMoney = cents => cents > 0 ? `+${money(cents)}` : money(cents);
   const rate = points => `${points > 0 ? '+' : ''}${points / 100}%`;
@@ -851,6 +852,34 @@
     pauseDialog.showModal();
   }
 
+  function developerSchedule() {
+    return `<section class="inset code-schedule" aria-labelledby="code-schedule-title">
+      <h3 id="code-schedule-title">Developer code schedule</h3>
+      <p>Emails are sent automatically every hour. The windows below use your local time.</p>
+      ${rows([
+        ['This hour’s email window', '<time id="current-code-window"></time>'],
+        ['Next email window', '<time id="next-code-window"></time>'],
+        ['Time until next code', '<span id="next-code-countdown" role="timer" aria-label="Minutes and seconds until next code"></span>'],
+      ])}
+    </section>`;
+  }
+
+  function refreshDeveloperSchedule() {
+    const panel = dialog.open && dialog.querySelector('.code-schedule');
+    if (!panel) return;
+    const { currentWindow, nextWindow, secondsUntilNext } = MoneyverseDeveloper.codeSchedule();
+    const nextStart = String(nextWindow[0]);
+    if (panel.dataset.nextStart !== nextStart) {
+      panel.dataset.nextStart = nextStart;
+      for (const [id, window] of [['current-code-window', currentWindow], ['next-code-window', nextWindow]]) {
+        const time = panel.querySelector(`#${id}`);
+        time.dateTime = new Date(window[0]).toISOString();
+        time.textContent = localTime.formatRange(...window);
+      }
+    }
+    panel.querySelector('#next-code-countdown').textContent = formatTime(secondsUntilNext);
+  }
+
   function showDeveloperCode() {
     openDialog({
       title: 'Developer code',
@@ -862,10 +891,11 @@
             <button class="button primary" type="submit">Unlock tools</button>
           </div>
           <p id="developer-code-status" class="form-error" role="status"></p>
-        </form>
+        </form>${developerSchedule()}
         ${testMode ? '<div class="button-row"><button class="button subtle" type="button" data-action="exit-test">Return to regular game</button></div>' : ''}`,
       label: 'Close',
     });
+    refreshDeveloperSchedule();
     dialog.querySelector('#developer-code-input')?.focus();
   }
 
@@ -926,9 +956,10 @@
         active: testMode, live: roundActive(), money,
         saved: hasLocalSave(MoneyverseDeveloper.saveKey),
         checkpoint: hasLocalSave(MoneyverseDeveloper.checkpointKey),
-      }),
+      }) + developerSchedule(),
       label: pauseDialog.open ? 'Back to pause' : 'Back to game',
     });
+    refreshDeveloperSchedule();
   }
 
   function enterTest(updated) {
@@ -1543,6 +1574,11 @@
 
   render();
   window.setInterval(syncRound, 200);
+  window.setInterval(refreshDeveloperSchedule, 1000);
   window.addEventListener('resize', paintMarketChart);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncRound(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    syncRound();
+    refreshDeveloperSchedule();
+  });
 })();

@@ -4,6 +4,7 @@ const MoneyverseDeveloper = (() => {
   const tabKey = 'moneyverse-test-tab';
   const accessKey = 'moneyverse-test-access-until';
   const hourMs = 60 * 60 * 1000;
+  const emailWindowMs = 15 * 60 * 1000;
 
   const scenarios = {
     fresh: { name: 'Fresh test', description: 'Start in Town Center with $5,000 and five actions.' },
@@ -36,6 +37,16 @@ const MoneyverseDeveloper = (() => {
     if (!Number.isSafeInteger(hour) || Math.floor(now / hourMs) !== hour) return false;
     sessionStorage.setItem(accessKey, String((hour + 1) * hourMs));
     return true;
+  }
+
+  function codeSchedule(now = Date.now()) {
+    const start = Math.floor(now / hourMs) * hourMs;
+    const next = start + hourMs;
+    return {
+      currentWindow: [start, start + emailWindowMs],
+      nextWindow: [next, next + emailWindowMs],
+      secondsUntilNext: Math.ceil((next - now) / 1000),
+    };
   }
 
   function pauseTest(state, now = Date.now()) {
@@ -163,5 +174,5 @@ const MoneyverseDeveloper = (() => {
   }
 
   return { saveKey, checkpointKey, scenarios, testTab, setTestTab, unlocked, unlock, pauseTest, makeScenario,
-    stepClock, triggerBill, snapshot, controls };
+    stepClock, triggerBill, snapshot, controls, codeSchedule };
 })();
