@@ -6,6 +6,7 @@ const Moneyverse = (() => {
     monthSeconds: 300,
     daysPerMonth: 30,
     actions: 5,
+    developerCredit: 1_000_000,
     income: 50_000,
     expenses: 40_000,
     minimumInvestment: 10_000,
@@ -39,6 +40,9 @@ const Moneyverse = (() => {
   const businesses = {
     cafe: { name: 'Café', price: 200_000, profit: 25_000, description: 'A neighborhood favorite. Its profits depend on how much customers spend.' },
     store: { name: 'Online Store', price: 300_000, profit: 40_000, description: 'Sell to customers online. Watch for competition and changes in demand.' },
+    tutoring: { name: 'Tutoring Center', price: 110_000, profit: 12_500, examBonus: 6_500, description: 'Run study sessions and exam prep. Bookings pick up every third month.' },
+    laundry: { name: 'Laundromat', price: 175_000, profit: 20_000, recessionFactor: 0.8, description: 'Run a self-service laundry. Customers still need clean clothes when budgets tighten.' },
+    electronics: { name: 'Electronics Repair Shop', price: 240_000, profit: 27_500, recessionFactor: 1.2, description: 'Fix cracked screens and worn-out batteries. Repair demand rises during a downturn.' },
     stand: { name: 'Fresh Produce Stand', price: 120_000, profit: standSales(defaultProduce, 1).profit, description: 'Buy produce from a local grower and fill customer orders at Market Hall. At month end you keep the sales revenue after paying the grower.' },
     nursery: { name: 'Plant Nursery', market: 'farmers', price: 85_000, profit: 9_000, description: 'Grow herbs and young plants for gardeners and window boxes.' },
     bakery: { name: 'Corner Bakery', market: 'farmers', price: 165_000, profit: 21_000, description: 'Bake rolls for the morning crowd and loaves for nearby shops.' },
@@ -117,7 +121,7 @@ const Moneyverse = (() => {
 
   const monthlyEvents = {
     boom: { title: 'Economic Boom', description: 'Customers are spending more. Businesses that earn profit this month get a 50% boost.', profitFactor: 1.5 },
-    recession: { title: 'Recession', description: 'Customers cut back. Businesses that earn profit this month bring in 50% less.', profitFactor: 0.5 },
+    recession: { title: 'Recession', description: 'Customers cut back. Most businesses earn half their usual profit. Laundry and repair services hold up better.', profitFactor: 0.5 },
     expense: { title: 'Unexpected Expense', description: 'An unexpected bill costs you $400.', cash: -40_000 },
     bonus: { title: 'Surprise Bonus', description: 'A surprise bonus adds $300 to your cash.', cash: 30_000 },
     viral: { title: 'Viral Business', description: 'One business that is already earning profit gets a $500 boost.', businessBonus: 50_000 },
@@ -501,6 +505,7 @@ const Moneyverse = (() => {
 
   function demandBonus(id, month) {
     const business = businesses[id];
+    if (business.examBonus && month % 3 === 0) return business.examBonus;
     if (!business.market || marketOrder(business.market, month).business !== id) return 0;
     return Math.round(business.profit * rules.marketBonusPercent / 100);
   }
@@ -707,6 +712,7 @@ const Moneyverse = (() => {
       case 'borrow-loan': return 'Borrowed from the bank';
       case 'repay-loan': return 'Repaid bank loan';
       case 'buy-coffee': return 'Bought coffee';
+      case 'developer-credit': return 'Developer test credit';
       case 'pickup-order': return `Packed ${deliveryOrders[orderId].cargo.toLowerCase()}`;
       case 'deliver-order': return `Delivered ${deliveryOrders[orderId].cargo.toLowerCase()}`;
     }
@@ -784,6 +790,21 @@ const Moneyverse = (() => {
     return min + Math.floor(random() * (max - min + 1));
   }
 
+  function applyDeveloperCode(state, hour) {
+    if (state.phase !== 'playing' || !Number.isSafeInteger(hour) || hour < 1) return { error: 'This code is unavailable.' };
+    if (state.transactions.some(tx => tx.type === 'developer-credit' && tx.hour >= hour)) {
+      return { error: 'You already used this hour’s code in this run.' };
+    }
+    const transaction = { month: state.month, type: 'developer-credit', id: 'developer', cashChange: rules.developerCredit, hour };
+    return { state: { ...state, cash: state.cash + rules.developerCredit, actions: rules.actions,
+      transactions: [...state.transactions, transaction] } };
+  }
+
+  function developerCredits(state, month) {
+    return state.transactions.reduce((sum, tx) =>
+      tx.type === 'developer-credit' && (month === undefined || tx.month === month) ? sum + tx.cashChange : sum, 0);
+  }
+
   function hasConsecutiveLiquidShortfalls(balance, previous) {
     return balance.liquidBalance < 0 && previous?.liquidBalance < 0;
   }
@@ -808,7 +829,8 @@ const Moneyverse = (() => {
 
     const profits = eligible.map(({ id, profit: base, demandBonus, sales }) => {
       const bonus = id === target ? event.businessBonus : 0;
-      const profit = Math.max(0, Math.round(base * (event.profitFactor ?? 1)) + bonus);
+      const recessionFactor = eventId === 'recession' ? businesses[id].recessionFactor : undefined;
+      const profit = Math.max(0, Math.round(base * (recessionFactor ?? event.profitFactor ?? 1)) + bonus);
       return { id, profit, eventChange: profit - base, ...(demandBonus ? { demandBonus } : {}), ...(sales ? { sales } : {}) };
     });
     const businessProfit = profits.reduce((sum, row) => sum + row.profit, 0);
@@ -854,6 +876,7 @@ const Moneyverse = (() => {
     const settlement = rules.income - paydayRepayment - rules.expenses + businessProfit + cashEvent + cdPayout;
     // Delivery supplies and payments already went through cash when the player traded.
     const deliveryNet = monthlyDelivery(state)?.net ?? 0;
+    const developerCredit = developerCredits(state, state.month);
     const updated = {
       ...state,
       cash: state.cash + settlement,
@@ -872,10 +895,11 @@ const Moneyverse = (() => {
       month: state.month,
       eventId,
       target,
-      before: totals(state, closingTime).netWorth + surpriseCosts - gainsBeforeClose + (advance?.interest ?? 0) + earlyPaydayInterest - deliveryNet,
+      before: totals(state, closingTime).netWorth + surpriseCosts - gainsBeforeClose + (advance?.interest ?? 0) + earlyPaydayInterest - deliveryNet - developerCredit,
       ...balance,
       failure,
-      cashChange: settlement - surpriseCosts + deliveryNet,
+      cashChange: settlement - surpriseCosts + deliveryNet + developerCredit,
+      ...(developerCredit ? { developerCredit } : {}),
       livingExpenses: rules.expenses,
       cashEvent,
       incidentId,
@@ -918,6 +942,7 @@ const Moneyverse = (() => {
     const paydayFees = state.reports.reduce((sum, report) => sum + (report.paydayFee ?? 0), earlyPayments.fee);
     const surpriseCosts = state.reports.reduce((sum, report) => sum + (report.incidentCost ?? 0), state.poolRepair?.cost ?? 0);
     const failure = state.reports.at(-1)?.failure ?? null;
+    const developerCredit = developerCredits(state);
     const recovered = state.reports.some(report => report.before - report.netWorth >= 35_000 && balance.netWorth >= report.before);
     const achievements = [];
     const completedDeliveries = state.transactions.filter(tx => tx.type === 'deliver-order').length;
@@ -931,7 +956,8 @@ const Moneyverse = (() => {
     if (balance.netWorth > 0 && balance.debt === 0) achievements.push('Risk Manager');
     return {
       ...balance, businessProfit, investmentChange, bankInterest, loanInterest, paydayInterestPaid, paydayFees, surpriseCosts, failure,
-      businessCount: Object.keys(state.owned).length, completedDeliveries, deliveryEarnings, achievements: failure ? [] : achievements,
+      businessCount: Object.keys(state.owned).length, completedDeliveries, deliveryEarnings, developerCredit,
+      achievements: failure || developerCredit ? [] : achievements,
     };
   }
 
@@ -945,6 +971,9 @@ const Moneyverse = (() => {
     }
     if (['deposit-savings', 'withdraw-savings'].includes(item.type)) return item.id === 'savings';
     if (item.type === 'buy-coffee') return item.id === 'coffee' && item.cashChange < 0;
+    if (item.type === 'developer-credit') {
+      return item.id === 'developer' && item.cashChange === rules.developerCredit && Number.isSafeInteger(item.hour) && item.hour > 0;
+    }
     if (item.type === 'pickup-order' || item.type === 'deliver-order') {
       if (!Object.hasOwn(deliveryOrders, item.orderId)) return false;
       const order = deliveryOrders[item.orderId];
@@ -965,8 +994,13 @@ const Moneyverse = (() => {
 
   function validTransactions(transactions, month) {
     const pickups = new Map();
+    let lastDeveloperHour = 0;
     for (const tx of transactions) {
       if (!validTransaction(tx)) return false;
+      if (tx.type === 'developer-credit') {
+        if (tx.hour <= lastDeveloperHour || tx.month < 1 || tx.month > month) return false;
+        lastDeveloperHour = tx.hour;
+      }
       if (tx.type !== 'pickup-order' && tx.type !== 'deliver-order') continue;
       if (tx.month < 1 || tx.month > month) return false;
       if (tx.type === 'pickup-order') {
@@ -1091,7 +1125,7 @@ const Moneyverse = (() => {
       (report.failure == null || (index === expectedReports - 1 &&
         (report.failure === 'cash-shortfall' || Object.hasOwn(failureMessages, report.failure)))) &&
       (report.debt === undefined || (Number.isSafeInteger(report.debt) && report.debt >= 0)) &&
-      [report.loanInterest ?? 0, report.paydayRepayment ?? 0, report.paydayFee ?? 0, report.paydayInterest ?? 0]
+      [report.loanInterest ?? 0, report.paydayRepayment ?? 0, report.paydayFee ?? 0, report.paydayInterest ?? 0, report.developerCredit ?? 0]
         .every(value => Number.isSafeInteger(value) && value >= 0) &&
       (report.paydayFee ?? 0) + (report.paydayInterest ?? 0) <= (report.paydayRepayment ?? 0) &&
       (report.livingExpenses === undefined || (Number.isSafeInteger(report.livingExpenses) && report.livingExpenses >= 0)) &&
@@ -1145,6 +1179,7 @@ const Moneyverse = (() => {
     incidents, poolIncident, events, failureMessages, newGame, startClock, pauseGame, resumeGame, isManuallyPaused,
     coffeeTimeLeft, chargeIncident, chargePoolRepair, totals,
     eligibleBusinesses, maturityMonth, interest, paydayInterest, paydayBalance, earlyPaydayRepayments, netGain, marketDay,
-    marketPrices, marketTrend, averageBuyIn, advanceMarket, priceHistory, quote, trade, transactionLabel, endMonth, continueGame, results, load, save,
+    marketPrices, marketTrend, averageBuyIn, advanceMarket, priceHistory, quote, trade, applyDeveloperCode, developerCredits,
+    transactionLabel, endMonth, continueGame, results, load, save,
   };
 })();

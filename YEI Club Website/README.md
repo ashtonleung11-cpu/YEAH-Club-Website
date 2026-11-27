@@ -121,6 +121,12 @@ npm run auth:migrate
 
 For local signup testing, use `.env.example` as a template for `.env.local`, set local account and SMTP test settings, and run `npm run dev`. Match `APP_URL` to the Vite URL. A verification email contains a link that expires after one hour, and a verified account can then log in. The site offers a resend action for expired or missing links.
 
+## MONEYVERSE developer code
+
+Set `MONEYVERSE_DEVELOPER_EMAIL` to the private recipient and `MONEYVERSE_DEVELOPER_CODE_SECRET` to a random 64-character hexadecimal secret in the Vercel production environment. The hourly `moneyverse-developer-code` schedule calls a private function that sends through the club’s SMTP service. The function uses PostgreSQL to record successful deliveries and skip repeat sends in the same hour.
+
+Codes expire on the hour. In the published game, choose **Pause → Enter developer code** and paste the latest code from the email. Applying it once per hour in a run adds $10,000 and refills all five actions. The game labels the save as a developer test run.
+
 ## Credits
 
 - YEAH graphic, brand mark, and MONEYVERSE town: original artwork for this website; no external game artwork.

@@ -26,7 +26,7 @@ function required(env, name) {
   return value;
 }
 
-function getSiteOrigin(env) {
+export function getSiteOrigin(env) {
   const domain = env.VERCEL_ENV === 'production'
     ? env.VERCEL_PROJECT_PRODUCTION_URL
     : env.VERCEL_URL;
@@ -54,11 +54,7 @@ export function openAccountDatabase(env) {
   return database;
 }
 
-function createAccounts(env) {
-  const origin = getSiteOrigin(env);
-  const secret = required(env, 'BETTER_AUTH_SECRET');
-  if (secret.length < 32) throw new AccountSetupError('Set a random BETTER_AUTH_SECRET of at least 32 characters.');
-
+export function openAccountMail(env) {
   const port = Number(required(env, 'SMTP_PORT'));
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new AccountSetupError('Set a valid SMTP_PORT.');
   const sender = required(env, 'EMAIL_FROM');
@@ -72,6 +68,14 @@ function createAccounts(env) {
     greetingTimeout: 8000,
     socketTimeout: 15000,
   });
+  return { sender, mail };
+}
+
+function createAccounts(env) {
+  const origin = getSiteOrigin(env);
+  const secret = required(env, 'BETTER_AUTH_SECRET');
+  if (secret.length < 32) throw new AccountSetupError('Set a random BETTER_AUTH_SECRET of at least 32 characters.');
+  const { sender, mail } = openAccountMail(env);
 
   return betterAuth({
     appName: 'YEAH Club',

@@ -173,7 +173,7 @@
       <div class="metric"><span class="metric-label">Liquid balance</span>
         <strong id="liquid-balance" class="${balance.liquidBalance < 0 ? 'negative-balance' : ''}">${money(balance.liquidBalance)}</strong><small>Cash balance ${money(balance.cash)}</small>
         ${advance ? `<small class="payday-owed">Payday loan owed <b id="payday-owed">${money(balance.debt)}</b></small>` : ''}</div>
-      <div class="metric"><span class="metric-label">Net worth gain</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>Compared with starting $5,000</small></div>
+      <div class="metric"><span class="metric-label">Net worth gain</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>${Moneyverse.developerCredits(state) ? 'Developer test run' : 'Compared with starting $5,000'}</small></div>
       <div class="metric"><span class="metric-label">Actions left</span><strong>${state.actions}<small> / ${rules.actions}</small></strong><span class="pips" aria-hidden="true">${pips}</span></div>
     </section>`;
   }
@@ -273,7 +273,9 @@
         return `<section class="shop-card">
           <div class="shop-heading"><h3>${business.name}</h3><span class="tag${owned ? ' owned' : ''}">${owned ? (owned.upgraded ? 'Upgraded' : 'Owned') : money(business.price)}</span></div>
           <p>${business.description}</p>
-          ${id === 'stand' ? standCounter(owned) : `<p class="shop-fact">${money(profit)} per month <span>before ${business.market ? 'market bonuses and ' : ''}events</span></p>`}
+          ${id === 'stand' ? standCounter(owned) : `<p class="shop-fact">${money(profit)} per month <span>before ${business.market || business.examBonus ? 'demand bonuses and ' : ''}events</span></p>`}
+          ${business.examBonus ? `<p class="small-note"><strong>Exam demand</strong> adds ${money(business.examBonus)} in months 3, 6, 9, and 12.</p>` : ''}
+          ${business.recessionFactor ? `<p class="small-note"><strong>Recession profit</strong> ${money(Math.round(profit * business.recessionFactor))} per month.</p>` : ''}
           ${!owned || wait ? `<p class="small-note">${timing}</p>` : ''}
           ${!owned && state.actions > 0 && state.cash < business.price ? '<p class="small-note loss">You don’t have enough cash for this business.</p>' : ''}
           ${owned && !owned.upgraded && state.actions > 0 && state.cash < rules.upgradeCost ? '<p class="small-note loss">You need $1,000 in cash to upgrade.</p>' : ''}
@@ -622,7 +624,7 @@
   const services = {
     town: { title: 'Town Center', content: townCenter },
     coffee: { title: 'Coffee Stand', content: coffeeStand },
-    business: { title: 'Business District', content: () => businessDistrict(['cafe', 'store']) },
+    business: { title: 'Business District', content: () => businessDistrict(['cafe', 'store', 'tutoring', 'laundry', 'electronics']) },
     bank: { title: 'Bank', content: bank },
     payday: { title: 'Payday Counter', content: paydayCounter },
     exchange: { title: 'Stock Exchange', content: stockExchange },
@@ -681,11 +683,13 @@
           : `<p class="eyebrow">${state.month} months complete</p><h1 tabindex="-1">Net worth gain</h1>`}
         <strong class="score${score < 0 ? ' negative-score' : ''}">${signedMoney(score)}</strong>
         <p>Compared with starting $5,000</p>
+        ${result.developerCredit ? '<p>Developer test run</p>' : ''}
         ${result.achievements.length ? `<ul class="achievements" aria-label="Achievements">${result.achievements.map(name => `<li>${name}</li>`).join('')}</ul>` : ''}</div>
       <section class="panel result-details"><h2>Final balance sheet</h2>
         ${rows(balanceSheetRows(result))}
         <h2>Across your run</h2>
         ${rows([['Businesses still owned', result.businessCount], ['Total business profit', money(result.businessProfit)],
+          ...(result.developerCredit ? [['Developer test credits', signedMoney(result.developerCredit)]] : []),
           ...(result.completedDeliveries || result.deliveryEarnings ? [['Market orders delivered', result.completedDeliveries],
             ['Net delivery earnings', signedMoney(result.deliveryEarnings), tone(result.deliveryEarnings)]] : []),
           ['Total investment gain or loss', signedMoney(result.investmentChange), tone(result.investmentChange)],
@@ -835,7 +839,75 @@
     if (!roundActive() || service.open || pauseDialog.open || syncRound() || !freezeRound(false)) return;
     document.querySelector('#pause-time').textContent = formatTime(clockSeconds());
     pauseDialog.querySelector('[data-action="home"]').textContent = storageAvailable ? 'Save and return to title' : 'Return to title';
+    const developerButton = pauseDialog.querySelector('[data-action="developer-code"]');
+    if (developerButton) developerButton.hidden = location.protocol === 'file:';
     pauseDialog.showModal();
+  }
+
+  function showDeveloperCode() {
+    openDialog({
+      title: 'Developer code',
+      body: `<p>Use the current code to add ${money(rules.developerCredit)} in test cash and refill your ${rules.actions} monthly actions. You can apply it once per hour in this run.</p>
+        <form id="developer-code-form" class="money-form">
+          <label for="developer-code-input">Hourly code</label>
+          <div class="invest-fields">
+            <div class="amount-field"><input id="developer-code-input" name="code" type="text" required maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="developer-code-status"></div>
+            <button class="button primary" type="submit">Apply code</button>
+          </div>
+          <p id="developer-code-status" class="form-error" role="status"></p>
+        </form>`,
+      label: 'Back to pause',
+    });
+    dialog.querySelector('#developer-code-input')?.focus();
+  }
+
+  async function submitDeveloperCode(event) {
+    const form = event.target;
+    if (form.id !== 'developer-code-form') return;
+    event.preventDefault();
+    if (!pauseDialog.open || !roundActive()) return;
+    const input = form.elements.code;
+    const submit = form.querySelector('button[type="submit"]');
+    const message = form.querySelector('#developer-code-status');
+    const run = state;
+    submit.disabled = true;
+    input.removeAttribute('aria-invalid');
+    message.textContent = '';
+    try {
+      const response = await fetch('/api/moneyverse/developer-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: input.value }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!dialog.open || !form.isConnected || state !== run) return;
+      if (response.status === 401) {
+        input.setAttribute('aria-invalid', 'true');
+        message.textContent = 'That code is invalid or expired. Use the latest email.';
+        input.focus();
+        return;
+      }
+      if (!response.ok) throw new Error('Code service unavailable');
+      const { hour } = await response.json();
+      if (!dialog.open || !form.isConnected || state !== run) return;
+      const result = Moneyverse.applyDeveloperCode(state, hour);
+      if (result.error) {
+        message.textContent = result.error;
+        return;
+      }
+      commit(result.state);
+      input.value = '';
+      input.disabled = true;
+      notice = `${money(rules.developerCredit)} in test cash added. All ${rules.actions} actions refilled.`;
+      message.classList.remove('form-error');
+      message.classList.add('service-notice');
+      message.textContent = notice;
+      refreshHud();
+    } catch {
+      message.textContent = 'The code service is temporarily unavailable. Try again shortly.';
+    } finally {
+      submit.disabled = input.disabled;
+    }
   }
 
   function resumePlay() {
@@ -1012,6 +1084,7 @@
             `Payday repayment from paycheck (${money(report.paydayInterest ?? 0)} interest included)`, signedMoney(-report.paydayRepayment), 'loss']] : []),
           ['Living expenses', signedMoney(-report.livingExpenses), 'loss'],
           ['Business profit', signedMoney(report.businessProfit), tone(report.businessProfit)], ['Cash from event', signedMoney(report.cashEvent), tone(report.cashEvent)],
+          ...(report.developerCredit ? [['Developer test credits', signedMoney(report.developerCredit), 'gain']] : []),
           ...(delivery ? [['Net delivery earnings', signedMoney(delivery.net), tone(delivery.net)]] : []),
           ...(incident ? [['Surprise bill', signedMoney(-report.incidentCost), 'loss']] : []),
           ...(poolRepair ? [['Pool phone repair', signedMoney(-poolRepair.cost), 'loss']] : []),
@@ -1171,6 +1244,9 @@
       case 'resume':
         resumePlay();
         break;
+      case 'developer-code':
+        showDeveloperCode();
+        break;
       case 'interact':
         town?.interact();
         break;
@@ -1227,6 +1303,7 @@
     if (!dialog.open && !incidentDialog.open) town?.focus();
   });
   dialog.addEventListener('close', resumeAfterInteraction);
+  dialog.addEventListener('submit', submitDeveloperCode);
 
   service.addEventListener('change', event => {
     if (event.target.name === 'stand-produce' && service.dataset.site === 'market') {

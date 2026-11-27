@@ -19,6 +19,44 @@ function trade(state, type, site, amount) {
   return result.state;
 }
 
+test('the new downtown businesses earn their seasonal and recession payouts after opening', () => {
+  const tutoring = trade(fresh(), 'buy-business', 'tutoring');
+  assert.equal(settle(tutoring).reports[0].businessProfit, 0);
+  const opened = advance(tutoring);
+  assert.equal(settle(opened).reports[1].businessProfit, 12_500);
+  const examSeason = settle(advance(opened));
+  assert.equal(examSeason.reports[2].businessProfit, 19_000);
+  assert.equal(examSeason.reports[2].profits[0].demandBonus, 6_500);
+
+  const services = trade(trade(fresh(), 'buy-business', 'laundry'), 'buy-business', 'electronics');
+  const downturn = game.endMonth(advance(services), { now: start, random: () => 0.15 });
+  const report = reload(downturn).reports[1];
+  assert.equal(report.eventId, 'recession');
+  assert.equal(report.profits.find(row => row.id === 'laundry').profit, 16_000);
+  assert.equal(report.profits.find(row => row.id === 'electronics').profit, 33_000);
+  assert.equal(report.businessProfit, 49_000);
+});
+
+test('a developer code credits the balance once per hour and keeps test runs separate', () => {
+  const initial = trade(fresh(), 'deposit-savings', 'savings', 100);
+  const first = game.applyDeveloperCode(initial, 450_000);
+  assert.ifError(first.error);
+  const credited = reload(first.state);
+  assert.equal(credited.cash, initial.cash + 1_000_000);
+  assert.equal(credited.actions, 5);
+  assert.match(game.applyDeveloperCode(credited, 450_000).error, /already used/);
+  assert.ok(game.applyDeveloperCode(credited, 449_999).error);
+  assert.equal(game.applyDeveloperCode(credited, 450_001).state.cash, credited.cash + 1_000_000);
+
+  const report = settle(credited);
+  const baseline = settle(initial);
+  assert.equal(report.reports[0].developerCredit, 1_000_000);
+  assert.equal(report.reports[0].before, baseline.reports[0].before);
+  assert.equal(report.reports[0].cashChange - baseline.reports[0].cashChange, 1_000_000);
+  assert.equal(game.results(reload(report)).achievements.length, 0);
+  assert.ok(game.applyDeveloperCode(report, 450_001).error);
+});
+
 test('the market calendar features a local business and offers a profitable delivery every month', () => {
   for (const [site, market] of Object.entries(game.localMarkets)) {
     const routes = new Set();

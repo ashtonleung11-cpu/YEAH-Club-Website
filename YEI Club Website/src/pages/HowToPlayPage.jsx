@@ -29,9 +29,10 @@ export default function HowToPlayPage() {
         <article className="strategy-card">
           <span className="feature-icon mint"><Store size={24} aria-hidden="true" /></span>
           <h3>Build a business</h3>
-          <p>Choose from seven businesses and own up to three at once. Each starts earning the month after you buy it.</p>
+          <p>Choose from ten businesses and own up to three at once. Each starts earning the month after you buy it.</p>
           <div className="asset-row"><span>Neighborhood café<small>Base monthly profit of $250</small></span><strong>$2,000</strong></div>
           <div className="asset-row"><span>Online store<small>Base monthly profit of $400</small></span><strong>$3,000</strong></div>
+          <div className="asset-row"><span>Tutoring Center<small>$125 each month with extra demand during exams</small></span><strong>$1,100</strong></div>
           <small className="card-footnote">Each market features one shop per month. An eligible featured shop earns an extra 25% of its base profit before economic events.</small>
         </article>
         <article className="strategy-card">
