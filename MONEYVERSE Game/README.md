@@ -38,3 +38,11 @@ The game saves your character’s position, timer, surprise bill, confirmed trad
 - The score is your current net worth minus the starting $5,000. Net worth itself is cash plus asset values and bank balances minus debt. Wealth Builder requires a gain of $3,500, Business Tycoon requires $2,000 in total business profit, and Investment Genius requires $500 in total investment gains. Comeback Champion requires recovering from a monthly net worth drop of at least $350 by the end of the game. Risk Manager requires positive final net worth and zero debt.
 
 `engine.js` contains the financial rules, `town.js` draws the town and handles movement, and `game.js` connects both to the interface. All game amounts are fictional.
+
+## Reproduce a bug
+
+In the published game, enter the current code from the Pause menu or open **Developer tools** from the title or results screen. Choose **Copy regular save** to start testing from the same position, or load a fresh test. Developer mode autosaves into a separate slot. **Return to regular game** restores access to the original run.
+
+Use **Time and events** to step five seconds or one trading day, run to the deadline, select a month-end event, or bring up a selected surprise bill. **Cash, actions, and travel** lets you test a precise balance and action count or go straight to a location. **Scenarios** puts common bugs within a few steps, including liquid shortfalls, payday advances, investment repricing, deliveries, and the pool phone repair.
+
+Save a checkpoint, perform the steps that cause the bug, and restore it to try again from that state. Choose the month-end event in advance when the bug depends on it. Download a snapshot to attach the current game state to a bug report.

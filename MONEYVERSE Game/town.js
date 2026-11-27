@@ -46,6 +46,13 @@ const MoneyverseTown = (() => {
     { id: 'buried-budget', secret: true, x: 735, y: 656, color: '#9a6648', title: 'The Buried Budget', text: 'A time capsule holds a budget with three lines: snacks, more snacks, and emergency snacks.' },
   ];
   const targets = [center, coffeeStand, paydayCounter, ...buildings.map(site => ({ id: site.id, name: site.person, x: site.doorX, y: site.npcY, doorY: site.doorY })), ...secrets];
+  const testLocations = Object.fromEntries([
+    { ...center, position: { x: center.x, y: center.y + 30 } },
+    { ...paydayCounter, position: { x: paydayCounter.x, y: paydayCounter.y + 30 } },
+    { ...coffeeStand, position: { x: coffeeStand.x, y: coffeeStand.y + 26 } },
+    ...buildings.map(site => ({ id: site.id, name: site.name, position: { x: site.doorX, y: site.npcY + 30 } })),
+    { id: 'pool', name: 'Pool entrance', position: { x: pool.x + pool.w / 2, y: pool.y - 14 } },
+  ].map(({ id, name, position }) => [id, { name, position }]));
   const solids = [
     coffeeCounter,
     paydayBooth,
@@ -565,5 +572,5 @@ const MoneyverseTown = (() => {
     };
   }
 
-  return { spawn, secretCount: secrets.length + 1, positionOrSpawn, move, nearby, mount };
+  return { spawn, secretCount: secrets.length + 1, testLocations, positionOrSpawn, move, nearby, mount };
 })();

@@ -37,16 +37,14 @@ test('the new downtown businesses earn their seasonal and recession payouts afte
   assert.equal(report.businessProfit, 49_000);
 });
 
-test('a developer code credits the balance once per hour and keeps test runs separate', () => {
+test('older saved developer credits keep their cash, report entry and test-run flag', () => {
   const initial = trade(fresh(), 'deposit-savings', 'savings', 100);
-  const first = game.applyDeveloperCode(initial, 450_000);
-  assert.ifError(first.error);
-  const credited = reload(first.state);
+  const transaction = { month: initial.month, type: 'developer-credit', id: 'developer', cashChange: 1_000_000, hour: 450_000 };
+  const credited = reload({ ...initial, cash: initial.cash + transaction.cashChange, actions: 5,
+    transactions: [...initial.transactions, transaction] });
   assert.equal(credited.cash, initial.cash + 1_000_000);
   assert.equal(credited.actions, 5);
-  assert.match(game.applyDeveloperCode(credited, 450_000).error, /already used/);
-  assert.ok(game.applyDeveloperCode(credited, 449_999).error);
-  assert.equal(game.applyDeveloperCode(credited, 450_001).state.cash, credited.cash + 1_000_000);
+  assert.equal(game.isTestRun(credited), true);
 
   const report = settle(credited);
   const baseline = settle(initial);
@@ -54,7 +52,6 @@ test('a developer code credits the balance once per hour and keeps test runs sep
   assert.equal(report.reports[0].before, baseline.reports[0].before);
   assert.equal(report.reports[0].cashChange - baseline.reports[0].cashChange, 1_000_000);
   assert.equal(game.results(reload(report)).achievements.length, 0);
-  assert.ok(game.applyDeveloperCode(report, 450_001).error);
 });
 
 test('the market calendar features a local business and offers a profitable delivery every month', () => {

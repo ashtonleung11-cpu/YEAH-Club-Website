@@ -6,6 +6,9 @@
   const dialog = document.querySelector('#dialog');
   const dialogContent = document.querySelector('#dialog-content');
   const incidentDialog = document.querySelector('#incident');
+  const testToolsButton = document.querySelector('#test-tools-button');
+  const testMode = MoneyverseDeveloper.testTab();
+  const testSaveKey = testMode ? MoneyverseDeveloper.saveKey : undefined;
   const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
   const money = cents => currency.format(cents / 100);
   const signedMoney = cents => cents > 0 ? `+${money(cents)}` : money(cents);
@@ -75,7 +78,7 @@
   let marketMonth = null;
 
   try {
-    state = Moneyverse.load(window.localStorage);
+    state = Moneyverse.load(window.localStorage, Date.now(), testSaveKey);
     if (state?.clock?.interactionPause) commit(Moneyverse.resumeGame(state));
     if (state) screen = 'game';
   } catch {
@@ -85,7 +88,7 @@
   function commit(updated) {
     state = updated;
     try {
-      Moneyverse.save(window.localStorage, updated);
+      Moneyverse.save(window.localStorage, updated, testSaveKey);
       storageAvailable = true;
     } catch {
       storageAvailable = false;
@@ -173,7 +176,7 @@
       <div class="metric"><span class="metric-label">Liquid balance</span>
         <strong id="liquid-balance" class="${balance.liquidBalance < 0 ? 'negative-balance' : ''}">${money(balance.liquidBalance)}</strong><small>Cash balance ${money(balance.cash)}</small>
         ${advance ? `<small class="payday-owed">Payday loan owed <b id="payday-owed">${money(balance.debt)}</b></small>` : ''}</div>
-      <div class="metric"><span class="metric-label">Net worth gain</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>${Moneyverse.developerCredits(state) ? 'Developer test run' : 'Compared with starting $5,000'}</small></div>
+      <div class="metric"><span class="metric-label">Net worth gain</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>${Moneyverse.isTestRun(state) ? 'Developer test run' : 'Compared with starting $5,000'}</small></div>
       <div class="metric"><span class="metric-label">Actions left</span><strong>${state.actions}<small> / ${rules.actions}</small></strong><span class="pips" aria-hidden="true">${pips}</span></div>
     </section>`;
   }
@@ -683,13 +686,13 @@
           : `<p class="eyebrow">${state.month} months complete</p><h1 tabindex="-1">Net worth gain</h1>`}
         <strong class="score${score < 0 ? ' negative-score' : ''}">${signedMoney(score)}</strong>
         <p>Compared with starting $5,000</p>
-        ${result.developerCredit ? '<p>Developer test run</p>' : ''}
+        ${Moneyverse.isTestRun(state) ? '<p>Developer test run</p>' : ''}
         ${result.achievements.length ? `<ul class="achievements" aria-label="Achievements">${result.achievements.map(name => `<li>${name}</li>`).join('')}</ul>` : ''}</div>
       <section class="panel result-details"><h2>Final balance sheet</h2>
         ${rows(balanceSheetRows(result))}
         <h2>Across your run</h2>
         ${rows([['Businesses still owned', result.businessCount], ['Total business profit', money(result.businessProfit)],
-          ...(result.developerCredit ? [['Developer test credits', signedMoney(result.developerCredit)]] : []),
+          ...(result.developerCredit ? [['Test cash adjustments', signedMoney(result.developerCredit)]] : []),
           ...(result.completedDeliveries || result.deliveryEarnings ? [['Market orders delivered', result.completedDeliveries],
             ['Net delivery earnings', signedMoney(result.deliveryEarnings), tone(result.deliveryEarnings)]] : []),
           ['Total investment gain or loss', signedMoney(result.investmentChange), tone(result.investmentChange)],
@@ -723,6 +726,7 @@
     town?.dispose();
     town = null;
     if (screen === 'game' && state.phase === 'playing' && !state.clock) commit(Moneyverse.startClock(state));
+    if (testToolsButton) testToolsButton.hidden = location.protocol === 'file:' || (!testMode && screen === 'game' && !runEnded());
     app.innerHTML = screen === 'home' ? startScreen() : runEnded() ? resultsScreen() : gameScreen();
     const stage = app.querySelector('.town-stage');
     if (stage) {
@@ -840,23 +844,27 @@
     document.querySelector('#pause-time').textContent = formatTime(clockSeconds());
     pauseDialog.querySelector('[data-action="home"]').textContent = storageAvailable ? 'Save and return to title' : 'Return to title';
     const developerButton = pauseDialog.querySelector('[data-action="developer-code"]');
-    if (developerButton) developerButton.hidden = location.protocol === 'file:';
+    if (developerButton) {
+      developerButton.hidden = location.protocol === 'file:';
+      developerButton.textContent = testMode || MoneyverseDeveloper.unlocked() ? 'Developer tools' : 'Enter developer code';
+    }
     pauseDialog.showModal();
   }
 
   function showDeveloperCode() {
     openDialog({
       title: 'Developer code',
-      body: `<p>Use the current code to add ${money(rules.developerCredit)} in test cash and refill your ${rules.actions} monthly actions. You can apply it once per hour in this run.</p>
+      body: `<p>Enter the current emailed code to unlock the game’s bug-testing tools.</p>
         <form id="developer-code-form" class="money-form">
           <label for="developer-code-input">Hourly code</label>
           <div class="invest-fields">
             <div class="amount-field"><input id="developer-code-input" name="code" type="text" required maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="developer-code-status"></div>
-            <button class="button primary" type="submit">Apply code</button>
+            <button class="button primary" type="submit">Unlock tools</button>
           </div>
           <p id="developer-code-status" class="form-error" role="status"></p>
-        </form>`,
-      label: 'Back to pause',
+        </form>
+        ${testMode ? '<div class="button-row"><button class="button subtle" type="button" data-action="exit-test">Return to regular game</button></div>' : ''}`,
+      label: 'Close',
     });
     dialog.querySelector('#developer-code-input')?.focus();
   }
@@ -865,7 +873,6 @@
     const form = event.target;
     if (form.id !== 'developer-code-form') return;
     event.preventDefault();
-    if (!pauseDialog.open || !roundActive()) return;
     const input = form.elements.code;
     const submit = form.querySelector('button[type="submit"]');
     const message = form.querySelector('#developer-code-status');
@@ -890,23 +897,181 @@
       if (!response.ok) throw new Error('Code service unavailable');
       const { hour } = await response.json();
       if (!dialog.open || !form.isConnected || state !== run) return;
-      const result = Moneyverse.applyDeveloperCode(state, hour);
-      if (result.error) {
-        message.textContent = result.error;
+      if (!MoneyverseDeveloper.unlock(hour)) {
+        message.textContent = 'That code has expired. Use the latest email.';
         return;
       }
-      commit(result.state);
       input.value = '';
-      input.disabled = true;
-      notice = `${money(rules.developerCredit)} in test cash added. All ${rules.actions} actions refilled.`;
-      message.classList.remove('form-error');
-      message.classList.add('service-notice');
-      message.textContent = notice;
-      refreshHud();
+      showDeveloperTools();
     } catch {
       message.textContent = 'The code service is temporarily unavailable. Try again shortly.';
     } finally {
-      submit.disabled = input.disabled;
+      submit.disabled = false;
+    }
+  }
+
+  function hasLocalSave(key) {
+    try { return window.localStorage.getItem(key) !== null; }
+    catch { return false; }
+  }
+
+  function showDeveloperTools() {
+    if (!MoneyverseDeveloper.unlocked()) {
+      showDeveloperCode();
+      return;
+    }
+    openDialog({
+      title: 'Developer tools',
+      body: MoneyverseDeveloper.controls(state, {
+        active: testMode, live: roundActive(), money,
+        saved: hasLocalSave(MoneyverseDeveloper.saveKey),
+        checkpoint: hasLocalSave(MoneyverseDeveloper.checkpointKey),
+      }),
+      label: pauseDialog.open ? 'Back to pause' : 'Back to game',
+    });
+  }
+
+  function enterTest(updated) {
+    Moneyverse.save(window.localStorage, MoneyverseDeveloper.pauseTest(updated), MoneyverseDeveloper.saveKey);
+    MoneyverseDeveloper.setTestTab(true);
+    location.reload();
+  }
+
+  function exitTest() {
+    if (!testMode) return;
+    if (state) commit(MoneyverseDeveloper.pauseTest(state));
+    MoneyverseDeveloper.setTestTab(false);
+    location.reload();
+  }
+
+  function runTestClock(updated, action) {
+    if (updated === state) return;
+    const openSections = [...dialog.querySelectorAll('details[open]')].map(section => section.id);
+    const scroll = dialog.scrollTop;
+    dialog.close();
+    if (pauseDialog.open) pauseDialog.close();
+    commit(updated);
+    if (syncRound()) return;
+    showDeveloperTools();
+    for (const section of dialog.querySelectorAll('details')) section.open = openSections.includes(section.id);
+    dialog.scrollTop = scroll;
+    dialog.querySelector(`button[value="${action}"]`)?.focus({ preventScroll: true });
+  }
+
+  function downloadTestSnapshot() {
+    const file = new Blob([MoneyverseDeveloper.snapshot(state)], { type: 'application/json' });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `moneyverse-test-month-${state.month}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function submitDeveloperTools(event) {
+    const form = event.target;
+    if (form.id !== 'developer-tools-form') return;
+    event.preventDefault();
+    const action = event.submitter?.value;
+    const status = form.querySelector('#test-status');
+    if (action === 'exit-test') {
+      exitTest();
+      return;
+    }
+    if (!MoneyverseDeveloper.unlocked()) {
+      showDeveloperCode();
+      return;
+    }
+
+    try {
+      if (action === 'resume-test' || action === 'restore') {
+        const key = action === 'resume-test' ? MoneyverseDeveloper.saveKey : MoneyverseDeveloper.checkpointKey;
+        const saved = Moneyverse.load(window.localStorage, Date.now(), key);
+        if (saved?.testRun) enterTest(saved);
+        else status.textContent = 'That test save is unavailable.';
+        return;
+      }
+      if (action === 'copy-game') {
+        const original = testMode ? Moneyverse.load(window.localStorage) : state;
+        if (original) enterTest(original);
+        else status.textContent = 'Start a regular game before copying a save.';
+        return;
+      }
+      if (action === 'fresh-test' || action === 'scenario') {
+        const scenario = MoneyverseDeveloper.makeScenario(action === 'fresh-test' ? 'fresh' : form.elements.scenario.value);
+        if (scenario) enterTest(scenario);
+        return;
+      }
+      if (!testMode || !state) return;
+      if (action === 'checkpoint') {
+        const checkpoint = MoneyverseDeveloper.pauseTest(state);
+        Moneyverse.save(window.localStorage, checkpoint, MoneyverseDeveloper.checkpointKey);
+        form.querySelector('button[value="restore"]').disabled = false;
+        status.textContent = 'Checkpoint saved.';
+        return;
+      }
+      if (action === 'download') {
+        downloadTestSnapshot();
+        status.textContent = 'Snapshot downloaded.';
+        return;
+      }
+      if (!roundActive()) return;
+      switch (action) {
+        case 'quote':
+        case 'day':
+        case 'deadline': {
+          const step = action === 'quote' ? rules.marketTickMs
+            : action === 'day' ? rules.monthSeconds * 1000 / rules.daysPerMonth
+            : Infinity;
+          runTestClock(MoneyverseDeveloper.stepClock(state, step), action);
+          break;
+        }
+        case 'bill':
+          runTestClock(MoneyverseDeveloper.triggerBill(state, form.elements.bill.value), action);
+          break;
+        case 'event': {
+          const selected = form.elements.event.value;
+          if (selected && !Object.hasOwn(Moneyverse.monthlyEvents, selected)) return;
+          commit({ ...state, testEvent: selected || undefined });
+          status.textContent = selected ? `Month ${state.month} will end with ${events[selected].title}.` : 'Month-end event set to random.';
+          break;
+        }
+        case 'cash':
+        case 'add-cash': {
+          const value = form.elements.cash.value.trim();
+          const cash = action === 'add-cash' ? state.cash + rules.developerCredit : Math.round(Number(value) * 100);
+          if ((action === 'cash' && !/^-?\d+(?:\.\d{1,2})?$/.test(value)) || !Number.isSafeInteger(cash)) {
+            status.textContent = 'Enter a dollar amount with up to two decimal places.';
+            return;
+          }
+          commit(Moneyverse.setTestCash(state, cash));
+          form.elements.cash.value = (state.cash / 100).toFixed(2);
+          status.textContent = `Test cash set to ${money(state.cash)}.`;
+          refreshHud();
+          break;
+        }
+        case 'actions':
+        case 'refill': {
+          const actions = action === 'refill' ? rules.actions : Number(form.elements.actions.value);
+          if (!Number.isInteger(actions) || actions < 0 || actions > rules.actions) return;
+          commit({ ...state, actions });
+          form.elements.actions.value = actions;
+          status.textContent = `Test actions set to ${actions}.`;
+          refreshHud();
+          break;
+        }
+        case 'teleport': {
+          const place = MoneyverseTown.testLocations[form.elements.location.value];
+          if (!place?.position) return;
+          commit({ ...state, player: MoneyverseTown.positionOrSpawn(place.position) });
+          dialog.close();
+          resumePlay();
+          render({ focus: true });
+          break;
+        }
+      }
+    } catch {
+      status.textContent = 'The browser could not update the test save.';
     }
   }
 
@@ -1084,7 +1249,7 @@
             `Payday repayment from paycheck (${money(report.paydayInterest ?? 0)} interest included)`, signedMoney(-report.paydayRepayment), 'loss']] : []),
           ['Living expenses', signedMoney(-report.livingExpenses), 'loss'],
           ['Business profit', signedMoney(report.businessProfit), tone(report.businessProfit)], ['Cash from event', signedMoney(report.cashEvent), tone(report.cashEvent)],
-          ...(report.developerCredit ? [['Developer test credits', signedMoney(report.developerCredit), 'gain']] : []),
+          ...(report.developerCredit ? [['Test cash adjustments', signedMoney(report.developerCredit), tone(report.developerCredit)]] : []),
           ...(delivery ? [['Net delivery earnings', signedMoney(delivery.net), tone(delivery.net)]] : []),
           ...(incident ? [['Surprise bill', signedMoney(-report.incidentCost), 'loss']] : []),
           ...(poolRepair ? [['Pool phone repair', signedMoney(-poolRepair.cost), 'loss']] : []),
@@ -1190,7 +1355,8 @@
   function startGame() {
     notice = '';
     if (pauseDialog.open) pauseDialog.close();
-    commit(Moneyverse.newGame(MoneyverseTown.spawn));
+    const started = Moneyverse.newGame(MoneyverseTown.spawn);
+    commit(testMode ? { ...started, testRun: true } : started);
     screen = 'game';
     render({ focus: true });
   }
@@ -1245,7 +1411,10 @@
         resumePlay();
         break;
       case 'developer-code':
-        showDeveloperCode();
+        showDeveloperTools();
+        break;
+      case 'exit-test':
+        exitTest();
         break;
       case 'interact':
         town?.interact();
@@ -1298,12 +1467,19 @@
   app.addEventListener('click', handleAction);
   pauseDialog.addEventListener('click', handleAction);
   service.addEventListener('click', handleAction);
+  dialog.addEventListener('click', handleAction);
   service.addEventListener('close', () => {
     resumeAfterInteraction();
     if (!dialog.open && !incidentDialog.open) town?.focus();
   });
   dialog.addEventListener('close', resumeAfterInteraction);
   dialog.addEventListener('submit', submitDeveloperCode);
+  dialog.addEventListener('submit', submitDeveloperTools);
+  dialog.addEventListener('change', event => {
+    if (event.target.id !== 'test-scenario') return;
+    const scenario = MoneyverseDeveloper.scenarios[event.target.value];
+    dialog.querySelector('#test-scenario-note').textContent = scenario?.description ?? '';
+  });
 
   service.addEventListener('change', event => {
     if (event.target.name === 'stand-produce' && service.dataset.site === 'market') {
@@ -1358,6 +1534,7 @@
   });
 
   document.querySelector('#home').addEventListener('click', goHome);
+  testToolsButton?.addEventListener('click', showDeveloperTools);
   document.querySelector('#how-to').addEventListener('click', showInstructions);
   document.querySelector('#about').addEventListener('click', () => openDialog({
     title: 'About MONEYVERSE',

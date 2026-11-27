@@ -11,6 +11,7 @@ const gameFiles = new Map([
   ['game.css', 'text/css'],
   ['engine.js', 'text/javascript'],
   ['town.js', 'text/javascript'],
+  ['developer-tools.js', 'text/javascript'],
   ['market-chart.js', 'text/javascript'],
   ['game.js', 'text/javascript'],
 ]);

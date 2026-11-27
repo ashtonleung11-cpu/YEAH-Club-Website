@@ -255,6 +255,15 @@ dialog { width: min(530px, calc(100% - 28px)); max-height: calc(100% - 28px); pa
 dialog::backdrop { background: #16291f9c; }
 #pause-dialog { width: min(370px, calc(100% - 28px)); }
 .pause-actions { display: grid; gap: 8px; }
+.test-tools > .button-row, .test-tools .bank-options > .button-row { margin-top: 9px; }
+.test-tools .bank-options { display: grid; gap: 8px; }
+.test-tools .bank-options > .button-row:first-child { margin-top: 0; }
+.test-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.test-field label { flex: 0 0 100%; font-size: .78rem; font-weight: 700; }
+.test-field :is(input, select) { min-width: 0; max-width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid #acb8aa; border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; font-size: .85rem; }
+.test-field input { width: 9rem; }
+.test-tools .small-note { font-size: .8rem; }
+.test-tools #test-status:not(:empty) { margin-top: 5px; color: var(--forest); font-weight: 700; }
 #service { width: min(560px, calc(100% - 28px)); }
 #service:has(~ dialog[open])::backdrop { background: #16291f55; }
 .service-status { margin-top: 3px; color: var(--muted); font-size: .78rem; font-weight: 650; }

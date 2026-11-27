@@ -125,7 +125,7 @@ For local signup testing, use `.env.example` as a template for `.env.local`, set
 
 Set `MONEYVERSE_DEVELOPER_EMAIL` to the private recipient and `MONEYVERSE_DEVELOPER_CODE_SECRET` to a random 64-character hexadecimal secret in the Vercel production environment. The hourly `moneyverse-developer-code` schedule calls a private function that sends through the club’s SMTP service. The function uses PostgreSQL to record successful deliveries and skip repeat sends in the same hour.
 
-Codes expire on the hour. In the published game, choose **Pause → Enter developer code** and paste the latest code from the email. Applying it once per hour in a run adds $10,000 and refills all five actions. The game labels the save as a developer test run.
+Codes expire on the hour. In the published game, choose **Pause → Enter developer code** and paste the latest code from the email to unlock bug-testing tools in that browser tab. Open a separate test save or copy your regular run into it. Use a built-in scenario, control time and events, adjust cash and actions, teleport, restore a checkpoint, or download a snapshot. **Return to regular game** switches back to the regular save.
 
 ## Credits
 

@@ -50,7 +50,7 @@ ${code}
 
 It expires at ${expires}.
 
-Open ${site.href}, start or resume a run, then select Pause and Enter developer code. The code adds $10,000 in test cash and refills the five monthly actions.`,
+Open ${site.href}, start or resume a run, then select Pause and Enter developer code. This unlocks bug-testing tools in a separate test save.`,
     });
     if (sent.accepted?.length !== 1) throw new Error('The mail provider did not accept the developer code.');
     await client.query('COMMIT');

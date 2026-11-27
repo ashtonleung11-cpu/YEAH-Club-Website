@@ -169,6 +169,7 @@ const Moneyverse = (() => {
 
   function startClock(state, now = Date.now(), random = Math.random) {
     if (state.phase !== 'playing' || state.clock) return state;
+    random = testRandom(state, random);
     const ids = Object.keys(incidents);
     const durationMs = rules.monthSeconds * 1000;
     const clock = {
@@ -391,6 +392,11 @@ const Moneyverse = (() => {
       value = nextSeed(value);
       return value / seedRange;
     };
+  }
+
+  function testRandom(state, random) {
+    // A checkpoint can reproduce the same event draws using its saved market seed.
+    return state.testRun && state.market ? seededRandom(state.market.seed ^ (state.month << 16)) : random;
   }
 
   function marketSeed(id) {
@@ -713,6 +719,7 @@ const Moneyverse = (() => {
       case 'repay-loan': return 'Repaid bank loan';
       case 'buy-coffee': return 'Bought coffee';
       case 'developer-credit': return 'Developer test credit';
+      case 'test-cash': return 'Test cash adjustment';
       case 'pickup-order': return `Packed ${deliveryOrders[orderId].cargo.toLowerCase()}`;
       case 'deliver-order': return `Delivered ${deliveryOrders[orderId].cargo.toLowerCase()}`;
     }
@@ -790,19 +797,22 @@ const Moneyverse = (() => {
     return min + Math.floor(random() * (max - min + 1));
   }
 
-  function applyDeveloperCode(state, hour) {
-    if (state.phase !== 'playing' || !Number.isSafeInteger(hour) || hour < 1) return { error: 'This code is unavailable.' };
-    if (state.transactions.some(tx => tx.type === 'developer-credit' && tx.hour >= hour)) {
-      return { error: 'You already used this hour’s code in this run.' };
-    }
-    const transaction = { month: state.month, type: 'developer-credit', id: 'developer', cashChange: rules.developerCredit, hour };
-    return { state: { ...state, cash: state.cash + rules.developerCredit, actions: rules.actions,
-      transactions: [...state.transactions, transaction] } };
+  function setTestCash(state, cash) {
+    const cashChange = cash - state.cash;
+    if (!state.testRun || state.phase !== 'playing' || !Number.isSafeInteger(cash) ||
+      !Number.isSafeInteger(cashChange) || cashChange === 0) return state;
+    const transaction = { month: state.month, type: 'test-cash', id: 'developer', cashChange };
+    return { ...state, cash, transactions: [...state.transactions, transaction] };
   }
 
   function developerCredits(state, month) {
     return state.transactions.reduce((sum, tx) =>
-      tx.type === 'developer-credit' && (month === undefined || tx.month === month) ? sum + tx.cashChange : sum, 0);
+      (tx.type === 'developer-credit' || tx.type === 'test-cash') &&
+      (month === undefined || tx.month === month) ? sum + tx.cashChange : sum, 0);
+  }
+
+  function isTestRun(state) {
+    return state.testRun === true || state.transactions.some(tx => tx.type === 'developer-credit');
   }
 
   function hasConsecutiveLiquidShortfalls(balance, previous) {
@@ -815,12 +825,15 @@ const Moneyverse = (() => {
     now = timedOut ? state.clock.deadline : (state.clock.pausedAt ?? now);
     state = advanceMarket(state, { now });
     state = chargeIncident(resumeGame(state, now));
+    random = testRandom(state, random);
     const { incidentId, incidentCost } = state.clock;
     const poolRepairCost = state.poolRepair?.month === state.month ? state.poolRepair.cost : 0;
     const surpriseCosts = incidentCost + poolRepairCost;
 
     const eventIds = Object.keys(monthlyEvents);
-    const eventId = eventIds[roll(random, 0, eventIds.length - 1)];
+    const eventId = state.testRun && Object.hasOwn(monthlyEvents, state.testEvent)
+      ? state.testEvent
+      : eventIds[roll(random, 0, eventIds.length - 1)];
     const event = events[eventId];
     const eligible = eligibleBusinesses(state);
     const target = event.businessBonus && eligible.length
@@ -888,6 +901,7 @@ const Moneyverse = (() => {
       deposits: state.deposits.filter(deposit => deposit.due > state.month),
       phase: 'report',
     };
+    delete updated.testEvent;
     const balance = totals(updated);
     const failure = balance.netWorth <= 0 ? 'net-worth'
       : hasConsecutiveLiquidShortfalls(balance, previous) ? 'liquid-shortfall' : null;
@@ -957,7 +971,7 @@ const Moneyverse = (() => {
     return {
       ...balance, businessProfit, investmentChange, bankInterest, loanInterest, paydayInterestPaid, paydayFees, surpriseCosts, failure,
       businessCount: Object.keys(state.owned).length, completedDeliveries, deliveryEarnings, developerCredit,
-      achievements: failure || developerCredit ? [] : achievements,
+      achievements: failure || isTestRun(state) ? [] : achievements,
     };
   }
 
@@ -974,6 +988,7 @@ const Moneyverse = (() => {
     if (item.type === 'developer-credit') {
       return item.id === 'developer' && item.cashChange === rules.developerCredit && Number.isSafeInteger(item.hour) && item.hour > 0;
     }
+    if (item.type === 'test-cash') return item.id === 'developer' && item.cashChange !== 0;
     if (item.type === 'pickup-order' || item.type === 'deliver-order') {
       if (!Object.hasOwn(deliveryOrders, item.orderId)) return false;
       const order = deliveryOrders[item.orderId];
@@ -992,11 +1007,12 @@ const Moneyverse = (() => {
     return item.type === 'open-cd' && Object.hasOwn(certificates, item.id);
   }
 
-  function validTransactions(transactions, month) {
+  function validTransactions(transactions, month, testRun) {
     const pickups = new Map();
     let lastDeveloperHour = 0;
     for (const tx of transactions) {
       if (!validTransaction(tx)) return false;
+      if (tx.type === 'test-cash' && (!testRun || tx.month < 1 || tx.month > month)) return false;
       if (tx.type === 'developer-credit') {
         if (tx.hour <= lastDeveloperHour || tx.month < 1 || tx.month > month) return false;
         lastDeveloperHour = tx.hour;
@@ -1068,9 +1084,11 @@ const Moneyverse = (() => {
       Object.entries(market.gains).every(([id, gain]) => Object.hasOwn(investments, id) && Number.isSafeInteger(gain));
   }
 
-  function load(storage, now = Date.now()) {
-    const saved = JSON.parse(storage.getItem(saveKey));
+  function load(storage, now = Date.now(), key = saveKey) {
+    const saved = JSON.parse(storage.getItem(key));
     if (![1, saveVersion].includes(saved?.version) || !['playing', 'report', 'finished', 'failed'].includes(saved.phase)) return null;
+    if (saved.testRun !== undefined && saved.testRun !== true) return null;
+    if (saved.testEvent !== undefined && (!saved.testRun || saved.phase !== 'playing' || !Object.hasOwn(monthlyEvents, saved.testEvent))) return null;
     const savedActionLimit = saved.version === 1 ? 2 : rules.actions;
     if (!Number.isInteger(saved.month) || saved.month < 1 || saved.month > rules.months) return null;
     if (!Number.isSafeInteger(saved.cash) || !Number.isSafeInteger(saved.debt) ||
@@ -1125,7 +1143,8 @@ const Moneyverse = (() => {
       (report.failure == null || (index === expectedReports - 1 &&
         (report.failure === 'cash-shortfall' || Object.hasOwn(failureMessages, report.failure)))) &&
       (report.debt === undefined || (Number.isSafeInteger(report.debt) && report.debt >= 0)) &&
-      [report.loanInterest ?? 0, report.paydayRepayment ?? 0, report.paydayFee ?? 0, report.paydayInterest ?? 0, report.developerCredit ?? 0]
+      Number.isSafeInteger(report.developerCredit ?? 0) &&
+      [report.loanInterest ?? 0, report.paydayRepayment ?? 0, report.paydayFee ?? 0, report.paydayInterest ?? 0]
         .every(value => Number.isSafeInteger(value) && value >= 0) &&
       (report.paydayFee ?? 0) + (report.paydayInterest ?? 0) <= (report.paydayRepayment ?? 0) &&
       (report.livingExpenses === undefined || (Number.isSafeInteger(report.livingExpenses) && report.livingExpenses >= 0)) &&
@@ -1146,7 +1165,7 @@ const Moneyverse = (() => {
         Number.isSafeInteger(row.rate) && Number.isSafeInteger(row.change)))) return null;
     const lastReport = saved.reports.at(-1);
     if (saved.phase !== 'report' && Boolean(lastReport?.failure) !== (saved.phase === 'failed')) return null;
-    if (!validTransactions(saved.transactions, saved.month)) return null;
+    if (!validTransactions(saved.transactions, saved.month, saved.testRun)) return null;
     upgradeClockAndBills(saved);
     for (const report of saved.reports) report.liquidBalance = liquidBalance(report);
     if (lastReport?.failure === 'cash-shortfall') {
@@ -1170,16 +1189,16 @@ const Moneyverse = (() => {
     return saved;
   }
 
-  function save(storage, state) {
-    storage.setItem(saveKey, JSON.stringify(state));
+  function save(storage, state, key = saveKey) {
+    storage.setItem(key, JSON.stringify(state));
   }
 
   return {
     rules, businesses, standProducts, standSales, selectStandProduce, localMarkets, marketOrder, demandBonus, monthlyDelivery, investments, certificates, payday, coffee,
-    incidents, poolIncident, events, failureMessages, newGame, startClock, pauseGame, resumeGame, isManuallyPaused,
+    incidents, poolIncident, events, monthlyEvents, failureMessages, newGame, startClock, pauseGame, resumeGame, isManuallyPaused,
     coffeeTimeLeft, chargeIncident, chargePoolRepair, totals,
     eligibleBusinesses, maturityMonth, interest, paydayInterest, paydayBalance, earlyPaydayRepayments, netGain, marketDay,
-    marketPrices, marketTrend, averageBuyIn, advanceMarket, priceHistory, quote, trade, applyDeveloperCode, developerCredits,
+    marketPrices, marketTrend, averageBuyIn, advanceMarket, priceHistory, quote, trade, setTestCash, isTestRun,
     transactionLabel, endMonth, continueGame, results, load, save,
   };
 })();
