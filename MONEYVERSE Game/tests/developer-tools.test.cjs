@@ -33,11 +33,14 @@ test('the local schedule shows the next hourly rotation and rolls both email win
   assert.equal(after.secondsUntilNext, 3600);
 });
 
-test('the developer unlock expires at the real hour and the test and regular saves use separate keys', () => {
-  assert.equal(tools.unlock(99, start), false);
-  assert.equal(tools.unlock(1000, start), true);
-  assert.equal(tools.unlocked(start + 3_599_999), true);
-  assert.equal(tools.unlocked(start + 3_600_000), false);
+test('the developer unlock follows the server allowance and the test and regular saves use separate keys', () => {
+  const remaining = 16 * 60 * 1000;
+  const browserTime = start + 71 * 60 * 1000;
+  assert.equal(tools.unlock(0, browserTime), false);
+  assert.equal(tools.unlock(7_200_001, browserTime), false);
+  assert.equal(tools.unlock(remaining, browserTime), true);
+  assert.equal(tools.unlocked(browserTime + remaining - 1), true);
+  assert.equal(tools.unlocked(browserTime + remaining), false);
   tools.setTestTab(true);
   assert.equal(tools.testTab(), true);
   tools.setTestTab(false);

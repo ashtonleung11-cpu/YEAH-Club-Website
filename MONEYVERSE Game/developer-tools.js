@@ -33,9 +33,9 @@ const MoneyverseDeveloper = (() => {
     return Number(tabValue(accessKey)) > now;
   }
 
-  function unlock(hour, now = Date.now()) {
-    if (!Number.isSafeInteger(hour) || Math.floor(now / hourMs) !== hour) return false;
-    sessionStorage.setItem(accessKey, String((hour + 1) * hourMs));
+  function unlock(validForMs, now = Date.now()) {
+    if (!Number.isSafeInteger(validForMs) || validForMs <= 0 || validForMs > 2 * hourMs) return false;
+    sessionStorage.setItem(accessKey, String(now + validForMs));
     return true;
   }
 

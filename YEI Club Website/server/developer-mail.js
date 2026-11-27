@@ -1,6 +1,6 @@
 import { handleSchedule } from '@vercel/schedules';
 import { getSiteOrigin, openAccountDatabase, openAccountMail } from './accounts.js';
-import { developerCodeSecret, developerHour, formatDeveloperCode, hourMs } from './developer-code.js';
+import { developerCodeExpiry, developerCodeSecret, developerHour, formatDeveloperCode } from './developer-code.js';
 
 const codeSchedule = 'moneyverse-developer-code';
 
@@ -38,7 +38,7 @@ async function sendScheduledDeveloperCode({ name, scheduledAt }, env) {
     }
 
     const code = formatDeveloperCode(secret, hour);
-    const expires = new Date((hour + 1) * hourMs).toUTCString();
+    const expires = new Date(developerCodeExpiry(hour)).toUTCString();
     const sent = await mail.sendMail({
       from: sender,
       to: recipient,

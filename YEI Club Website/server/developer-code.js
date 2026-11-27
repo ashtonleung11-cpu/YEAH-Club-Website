@@ -1,9 +1,15 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export const hourMs = 60 * 60 * 1000;
+// Allow for Vercel's 15-minute send window and a few minutes of email transit.
+const codeOverlapMs = 20 * 60 * 1000;
 
 export function developerHour(now = Date.now()) {
   return Math.floor(now / hourMs);
+}
+
+export function developerCodeExpiry(hour) {
+  return (hour + 1) * hourMs + codeOverlapMs;
 }
 
 export function developerCodeSecret(env) {
@@ -31,13 +37,17 @@ export function createDeveloperCodeHandler(env, now = Date.now) {
     if (!secret) return codeResponse(503, { code: 'DEVELOPER_CODE_UNAVAILABLE' });
 
     const body = await request.json().catch(() => null);
-    const hour = developerHour(now());
+    const checkedAt = now();
     const entered = typeof body?.code === 'string' && body.code.length <= 64
       ? body.code.replace(/[\s-]/g, '')
       : '';
-    if (!/^[a-f0-9]{20}$/i.test(entered) || !timingSafeEqual(Buffer.from(entered, 'hex'), codeBytes(secret, hour))) {
-      return codeResponse(401, { code: 'INVALID_DEVELOPER_CODE' });
-    }
-    return codeResponse(200, { hour });
+    if (!/^[a-f0-9]{20}$/i.test(entered)) return codeResponse(401, { code: 'INVALID_DEVELOPER_CODE' });
+
+    const hour = developerHour(checkedAt);
+    const candidates = checkedAt < developerCodeExpiry(hour - 1) ? [hour, hour - 1] : [hour];
+    const enteredBytes = Buffer.from(entered, 'hex');
+    const acceptedHour = candidates.find(candidate => timingSafeEqual(enteredBytes, codeBytes(secret, candidate)));
+    if (acceptedHour === undefined) return codeResponse(401, { code: 'INVALID_DEVELOPER_CODE' });
+    return codeResponse(200, { hour: acceptedHour, validForMs: developerCodeExpiry(acceptedHour) - checkedAt });
   };
 }

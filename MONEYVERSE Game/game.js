@@ -861,6 +861,7 @@
         ['Next email window', '<time id="next-code-window"></time>'],
         ['Time until next code', '<span id="next-code-countdown" role="timer" aria-label="Minutes and seconds until next code"></span>'],
       ])}
+      <p class="small-note">Use the previous code during the first 20 minutes of the new hour while the next email arrives.</p>
     </section>`;
   }
 
@@ -907,6 +908,7 @@
     const submit = form.querySelector('button[type="submit"]');
     const message = form.querySelector('#developer-code-status');
     const run = state;
+    const requestedAt = performance.now();
     submit.disabled = true;
     input.removeAttribute('aria-invalid');
     message.textContent = '';
@@ -925,9 +927,10 @@
         return;
       }
       if (!response.ok) throw new Error('Code service unavailable');
-      const { hour } = await response.json();
+      const { validForMs } = await response.json();
       if (!dialog.open || !form.isConnected || state !== run) return;
-      if (!MoneyverseDeveloper.unlock(hour)) {
+      const elapsedMs = Math.ceil(performance.now() - requestedAt);
+      if (!Number.isSafeInteger(validForMs) || !MoneyverseDeveloper.unlock(validForMs - elapsedMs)) {
         message.textContent = 'That code has expired. Use the latest email.';
         return;
       }
