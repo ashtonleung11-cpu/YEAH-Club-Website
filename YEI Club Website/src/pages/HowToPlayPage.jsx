@@ -4,7 +4,7 @@ import { Eyebrow, PageIntro, PlayLink } from '../components/ui';
 
 const steps = [
   { icon: Compass, title: 'Get to know the neighborhood', copy: 'Walk up to the business owner, banker, or investment advisor to see what each one offers. Exploring and talking are free, and conversations pause the clock.' },
-  { icon: Wallet, title: 'Choose your next move', copy: 'You have up to two financial actions each month. Buy a business, make an investment, or sell an asset. You can finish the month with unused actions.' },
+  { icon: Wallet, title: 'Choose your next move', copy: 'You have five financial actions each month. Buy a business, make an investment, or sell an asset. You can finish the month with unused actions.' },
   { icon: Zap, title: 'Review the month', copy: 'A month lasts five minutes of active play and contains 30 trading days. Use the Town Center to advance to month-end or let the timer run out. Read the report to see your bills, profits, and the economic event.' },
   { icon: Flag, title: 'Make 12 months count', copy: 'Your score is your final net worth minus the $5,000 you started with. Compare strategies to see what changed your results.' },
 ];
@@ -56,7 +56,8 @@ export default function HowToPlayPage() {
         <div className="panel-heading"><Compass size={20} aria-hidden="true" /><h2>Getting around</h2></div>
         <Controls />
         <h3>Find Market Square</h3>
-        <p>Follow the main road east past the Newsroom. The Farmers Market has a Plant Nursery and Corner Bakery. The Makers Market has a Bike Workshop and Print Studio.</p>
+        <p>Walk east from the Newsroom to Market Hall. At the Fresh Produce Stand, compare orders for apple bags, strawberry baskets, and herb bunches. Choose one to sell and see the sales, wholesale costs, and profit on your monthly receipt.</p>
+        <p>Continue east to Market Square. The Farmers Market has a Plant Nursery and Corner Bakery. The Makers Market has a Bike Workshop and Print Studio.</p>
         <p>Compare the two delivery jobs at Market Hall. Pick one up at its market and pay for packing supplies. Deliver before month end to collect the payment. Pickup costs one action and drop-off is free.</p>
       </div>
     </section>

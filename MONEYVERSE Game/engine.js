@@ -5,7 +5,7 @@ const Moneyverse = (() => {
     months: 12,
     monthSeconds: 300,
     daysPerMonth: 30,
-    actions: 2,
+    actions: 5,
     income: 50_000,
     expenses: 40_000,
     minimumInvestment: 10_000,
@@ -21,10 +21,25 @@ const Moneyverse = (() => {
     minimumCertificate: 10_000,
   });
 
+  const standProducts = {
+    apples: { name: 'Apple bags', retail: 500, wholesale: 200, orders: [50] },
+    strawberries: { name: 'Strawberry baskets', retail: 600, wholesale: 300, orders: [32, 70, 40] },
+    herbs: { name: 'Herb bunches', retail: 400, wholesale: 200, orders: [70, 55, 90] },
+  };
+  const defaultProduce = 'apples';
+
+  function standSales(product, month) {
+    const { retail, wholesale, orders } = standProducts[product];
+    const units = orders[(month - 1) % orders.length];
+    const revenue = units * retail;
+    const cost = units * wholesale;
+    return { product, units, revenue, cost, profit: revenue - cost };
+  }
+
   const businesses = {
     cafe: { name: 'Café', price: 200_000, profit: 25_000, description: 'A neighborhood favorite. Its profits depend on how much customers spend.' },
     store: { name: 'Online Store', price: 300_000, profit: 40_000, description: 'Sell to customers online. Watch for competition and changes in demand.' },
-    stand: { name: 'Market Stand', price: 120_000, profit: 15_000, description: 'Sell produce at Market Hall. A smaller purchase leaves more cash available for bills.' },
+    stand: { name: 'Fresh Produce Stand', price: 120_000, profit: standSales(defaultProduce, 1).profit, description: 'Buy produce from a local grower and fill customer orders at Market Hall. At month end you keep the sales revenue after paying the grower.' },
     nursery: { name: 'Plant Nursery', market: 'farmers', price: 85_000, profit: 9_000, description: 'Grow herbs and young plants for gardeners and window boxes.' },
     bakery: { name: 'Corner Bakery', market: 'farmers', price: 165_000, profit: 21_000, description: 'Bake rolls for the morning crowd and loaves for nearby shops.' },
     bikes: { name: 'Bike Workshop', market: 'makers', price: 140_000, profit: 17_500, description: 'Repair commuter bikes and build racks for local vendors.' },
@@ -107,6 +122,7 @@ const Moneyverse = (() => {
   };
 
   const saveKey = 'moneyverse-game-v1';
+  const saveVersion = 2;
   const failureMessages = {
     'net-worth': 'Your net worth reached $0 or less at the end of the month.',
     'liquid-shortfall': 'Your liquid balance was below $0 at the end of two months in a row.',
@@ -114,7 +130,7 @@ const Moneyverse = (() => {
 
   function newGame(player = null, now = Date.now(), random = Math.random) {
     return startClock({
-      version: 1,
+      version: saveVersion,
       phase: 'playing',
       player,
       month: 1,
@@ -446,12 +462,21 @@ const Moneyverse = (() => {
       delivered: Boolean(receipt), net: pickup.cashChange + (receipt?.cashChange ?? 0) };
   }
 
+  function selectStandProduce(state, product, now = Date.now()) {
+    const stand = state.owned.stand;
+    if (state.phase !== 'playing' || !stand || !Object.hasOwn(standProducts, product) ||
+      stand.produce === product || !state.clock || isManuallyPaused(state) ||
+      (state.clock.pausedAt ?? now) >= state.clock.deadline) return state;
+    return { ...state, owned: { ...state.owned, stand: { ...stand, produce: product } } };
+  }
+
   function eligibleBusinesses(state) {
     return Object.entries(state.owned).flatMap(([id, owned]) => {
       if (owned.purchaseMonth >= state.month) return [];
       const bonus = demandBonus(id, state.month);
-      const profit = businesses[id].profit + (owned.upgraded ? rules.upgradeProfit : 0) + bonus;
-      return [{ id, profit, ...(bonus ? { demandBonus: bonus } : {}) }];
+      const sales = id === 'stand' ? standSales(owned.produce ?? defaultProduce, state.month) : null;
+      const profit = (sales?.profit ?? businesses[id].profit) + (owned.upgraded ? rules.upgradeProfit : 0) + bonus;
+      return [{ id, profit, ...(bonus ? { demandBonus: bonus } : {}), ...(sales ? { sales } : {}) }];
     });
   }
 
@@ -462,7 +487,7 @@ const Moneyverse = (() => {
     const buyingCoffee = type === 'buy-coffee' && id === 'coffee';
     const repayingPayday = type === 'repay-payday' && id === 'advance';
     const usesAction = !buyingCoffee && !repayingPayday && type !== 'deliver-order';
-    if (usesAction && state.actions < 1) return { error: 'You’ve used both actions this month.' };
+    if (usesAction && state.actions < 1) return { error: 'You have no actions left this month.' };
     const business = Object.hasOwn(businesses, id) ? businesses[id] : null;
     const investment = Object.hasOwn(investments, id) ? investments[id] : null;
     const owned = Object.hasOwn(state.owned, id) ? state.owned[id] : null;
@@ -644,7 +669,7 @@ const Moneyverse = (() => {
 
     switch (type) {
       case 'buy-business':
-        owned[id] = { purchaseMonth: state.month, upgraded: false };
+        owned[id] = { purchaseMonth: state.month, upgraded: false, ...(id === 'stand' ? { produce: defaultProduce } : {}) };
         break;
       case 'upgrade-business':
         owned[id] = { ...owned[id], upgraded: true };
@@ -724,10 +749,10 @@ const Moneyverse = (() => {
       ? eligible[roll(random, 0, eligible.length - 1)].id
       : null;
 
-    const profits = eligible.map(({ id, profit: base, demandBonus }) => {
+    const profits = eligible.map(({ id, profit: base, demandBonus, sales }) => {
       const bonus = id === target ? event.businessBonus : 0;
       const profit = Math.max(0, Math.round(base * (event.profitFactor ?? 1)) + bonus);
-      return { id, profit, eventChange: profit - base, ...(demandBonus ? { demandBonus } : {}) };
+      return { id, profit, eventChange: profit - base, ...(demandBonus ? { demandBonus } : {}), ...(sales ? { sales } : {}) };
     });
     const businessProfit = profits.reduce((sum, row) => sum + row.profit, 0);
     const businessEvent = profits.reduce((sum, row) => sum + row.eventChange, 0);
@@ -945,10 +970,11 @@ const Moneyverse = (() => {
 
   function load(storage, now = Date.now()) {
     const saved = JSON.parse(storage.getItem(saveKey));
-    if (saved?.version !== 1 || !['playing', 'report', 'finished', 'failed'].includes(saved.phase)) return null;
+    if (![1, saveVersion].includes(saved?.version) || !['playing', 'report', 'finished', 'failed'].includes(saved.phase)) return null;
+    const savedActionLimit = saved.version === 1 ? 2 : rules.actions;
     if (!Number.isInteger(saved.month) || saved.month < 1 || saved.month > rules.months) return null;
     if (!Number.isSafeInteger(saved.cash) || !Number.isSafeInteger(saved.debt) ||
-      saved.debt < 0 || ![0, 1, 2].includes(saved.actions)) return null;
+      saved.debt < 0 || !Number.isInteger(saved.actions) || saved.actions < 0 || saved.actions > savedActionLimit) return null;
     saved.paydayFee ??= 0;
     if (!Number.isSafeInteger(saved.paydayFee) || saved.paydayFee < 0 ||
       (saved.paydayFee > 0 && (saved.phase !== 'playing' || saved.paydayFee >= saved.debt))) return null;
@@ -983,6 +1009,10 @@ const Moneyverse = (() => {
       (saved.clock.incidentCost !== undefined && (!Number.isSafeInteger(saved.clock.incidentCost) || saved.clock.incidentCost <= 0)))) return null;
     if (!Object.entries(saved.owned).every(([id, owned]) => Object.hasOwn(businesses, id) &&
       Number.isInteger(owned?.purchaseMonth) && owned.purchaseMonth >= 1 && owned.purchaseMonth <= saved.month && typeof owned.upgraded === 'boolean')) return null;
+    if (saved.owned.stand) {
+      if (saved.version === 1) saved.owned.stand.produce ??= defaultProduce;
+      if (!Object.hasOwn(standProducts, saved.owned.stand.produce)) return null;
+    }
     if (saved.market !== undefined && !validMarket(saved.market, saved.clock)) return null;
     const expectedReports = saved.phase === 'playing' ? saved.month - 1 : saved.month;
     const retiredLegacyGame = saved.month === 6 && !saved.clock;
@@ -1007,7 +1037,11 @@ const Moneyverse = (() => {
       validDailyCloses(report) &&
       (report.target === null || Object.hasOwn(businesses, report.target)) &&
       Array.isArray(report.profits) && report.profits.every(row => row && Object.hasOwn(businesses, row.id) &&
-        Number.isSafeInteger(row.profit) && Number.isSafeInteger(row.demandBonus ?? 0) && (row.demandBonus ?? 0) >= 0) &&
+        Number.isSafeInteger(row.profit) && Number.isSafeInteger(row.demandBonus ?? 0) && (row.demandBonus ?? 0) >= 0 &&
+        (row.sales === undefined || (row.id === 'stand' && row.sales && Object.hasOwn(standProducts, row.sales.product) &&
+          Number.isSafeInteger(row.sales.units) && row.sales.units > 0 &&
+          [row.sales.revenue, row.sales.cost, row.sales.profit].every(value => Number.isSafeInteger(value) && value >= 0) &&
+          row.sales.revenue - row.sales.cost === row.sales.profit))) &&
       Array.isArray(report.returns) && report.returns.every(row => row && Object.hasOwn(investments, row.id) &&
         Number.isSafeInteger(row.rate) && Number.isSafeInteger(row.change)))) return null;
     const lastReport = saved.reports.at(-1);
@@ -1026,6 +1060,8 @@ const Moneyverse = (() => {
     }
     // Earlier saves tracked a menu location. The town supplies a spawn when player is absent.
     delete saved.location;
+    if (saved.phase === 'playing') saved.actions += rules.actions - savedActionLimit;
+    saved.version = saveVersion;
     return saved;
   }
 
@@ -1034,7 +1070,7 @@ const Moneyverse = (() => {
   }
 
   return {
-    rules, businesses, localMarkets, marketOrder, demandBonus, monthlyDelivery, investments, certificates, payday, coffee,
+    rules, businesses, standProducts, standSales, selectStandProduce, localMarkets, marketOrder, demandBonus, monthlyDelivery, investments, certificates, payday, coffee,
     incidents, poolIncident, events, failureMessages, newGame, startClock, pauseGame, resumeGame, isManuallyPaused,
     coffeeTimeLeft, chargeIncident, chargePoolRepair, totals,
     eligibleBusinesses, maturityMonth, interest, paydayInterest, paydayBalance, earlyPaydayRepayments, netGain, marketDay, marketPrices, advanceMarket, priceHistory, quote, trade, transactionLabel, endMonth, continueGame, results, load, save,

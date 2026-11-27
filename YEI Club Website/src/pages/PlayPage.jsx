@@ -17,7 +17,7 @@ export default function PlayPage() {
     <div className="play-info-grid">
       <section className="info-panel">
         <div className="panel-heading"><Flag size={19} aria-hidden="true" /><h2>The mission</h2></div>
-        <p>Start with $5,000. Explore the town, build businesses, and trade simulated investments. Make up to two financial decisions each month and adapt to unexpected economic events.</p>
+        <p>Start with $5,000. Explore the town, build businesses, and trade simulated investments. You get five financial actions each month to put your strategy into practice.</p>
         <p>Play 12 in-game months. Your score is the change in your net worth from the starting $5,000.</p>
         <TextLink to="/how-to-play">Read the game guide</TextLink>
       </section>

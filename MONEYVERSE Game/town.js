@@ -10,8 +10,8 @@ const MoneyverseTown = (() => {
     { id: 'business', name: 'Business District', person: 'Business Owner', x: 62, y: 61, w: 180, h: 110, roof: '#a75e41', wall: '#ffe6bd', outfit: '#a04c37', skin: '#e8ad76' },
     { id: 'bank', name: 'Bank', person: 'Banker', x: 310, y: 61, w: 180, h: 110, roof: '#626998', wall: '#e9e3f8', outfit: '#544e8b', skin: '#b87c55' },
     { id: 'exchange', name: 'Stock Exchange', person: 'Investment Advisor', x: 558, y: 61, w: 180, h: 110, roof: '#2b7778', wall: '#c9efdf', outfit: '#226c65', skin: '#f2c49b' },
-    { id: 'market', name: 'Market Hall', person: 'Market Manager', x: 916, y: 61, w: 180, h: 110, roof: '#b16b36', wall: '#ffe9ad', outfit: '#83512b', skin: '#b58462' },
-    { id: 'newsroom', name: 'Newsroom', person: 'Editor', x: 1192, y: 61, w: 180, h: 110, roof: '#546b88', wall: '#e1edf6', outfit: '#435977', skin: '#d99d73' },
+    { id: 'newsroom', name: 'Newsroom', person: 'Editor', x: 916, y: 61, w: 180, h: 110, roof: '#546b88', wall: '#e1edf6', outfit: '#435977', skin: '#d99d73' },
+    { id: 'market', name: 'Market Hall', person: 'Market Manager', x: 1192, y: 61, w: 180, h: 110, roof: '#b16b36', wall: '#ffe9ad', outfit: '#83512b', skin: '#b58462' },
     { id: 'library', name: 'Community Library', person: 'Librarian', x: 866, y: 370, w: 184, h: 110, roof: '#687649', wall: '#f0e9c7', outfit: '#6d4e75', skin: '#ab6f4e' },
     { id: 'farmers', name: 'Farmers Market', person: 'Farmers Market Grower', x: 1490, y: 61, w: 186, h: 110, roof: '#477754', wall: '#f4dfac', outfit: '#587848', skin: '#b47b52', stall: true },
     { id: 'makers', name: 'Makers Market', person: 'Makers Market Organizer', x: 1776, y: 61, w: 186, h: 110, roof: '#925849', wall: '#eed5b0', outfit: '#565882', skin: '#daaa7d', stall: true },
@@ -156,6 +156,14 @@ const MoneyverseTown = (() => {
         box('#43655c', doorX + side * 45 - 11, y + 89, 22, 14);
         box('#c9e4da', doorX + side * 45 - 9, y + 91, 18, 10);
         box('#43655c', doorX + side * 45, y + 89, 2, 14);
+        if (site.id === 'market') {
+          const crateX = doorX + side * 45 - 15;
+          for (const dx of [3, 11, 19]) {
+            box(side < 0 ? '#b74432' : '#57823d', crateX + dx, y + 99, 7, 5);
+            box('#51713e', crateX + dx + 3, y + 97, 2, 3);
+          }
+          box('#986638', crateX, y + 104, 30, 5);
+        }
       }
       box('#3a4841', doorX - 10, y + 87, 20, 23);
       box('#e7cf88', doorX + 4, y + 99, 2, 2);

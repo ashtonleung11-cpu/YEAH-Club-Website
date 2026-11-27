@@ -181,6 +181,16 @@ kbd { display: inline-block; min-width: 1.25rem; padding: 1px 4px; border: 1px s
 .shop-card > p { margin-top: 5px; color: var(--muted); font-size: .83rem; }
 .shop-card .shop-fact { color: var(--ink); font-weight: 800; font-size: .92rem; margin-top: 9px; }
 .shop-fact span { color: var(--muted); font-size: .75rem; font-weight: 500; }
+.stand-stock { min-width: 0; margin: 12px 0; padding: 0; border: 0; }
+.stand-stock legend { font-weight: 750; }
+.stand-stock > p { margin: 4px 0 8px; }
+.stand-product { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; border-top: 1px solid var(--line); padding: 9px 2px; font-size: .86rem; }
+label.stand-product { cursor: pointer; }
+.stand-product input { accent-color: var(--forest); }
+.stand-product > span { flex: 1 1 12rem; }
+.stand-product small { display: block; color: var(--muted); margin-top: 2px; }
+.stand-product b { color: var(--forest); }
+.shop-list + .order-board { margin-top: 14px; }
 .shop-card .button-row, .money-form { margin-top: 10px; }
 .money-form label { display: block; margin-bottom: 4px; font-size: .78rem; font-weight: 650; }
 .invest-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

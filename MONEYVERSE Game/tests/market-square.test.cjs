@@ -13,8 +13,8 @@ const settle = (state, timedOut = false) => game.endMonth(state, { now: start, r
 const advance = state => game.continueGame(settle(state), start, random);
 const reload = state => game.load({ getItem: () => JSON.stringify(state) }, start);
 
-function trade(state, type, site) {
-  const result = game.trade(state, type, site, undefined, start);
+function trade(state, type, site, amount) {
+  const result = game.trade(state, type, site, amount, start);
   assert.ifError(result.error);
   return result.state;
 }
@@ -65,10 +65,12 @@ test('pickup locks a single order and payment survives saving, pausing, and usin
   assert.ok(game.quote(startState, 'pickup-order', 'market', undefined, start).error);
   let state = trade(startState, 'pickup-order', 'farmers');
   assert.equal(state.cash, startState.cash - order.supplies);
-  assert.equal(state.actions, 1);
+  assert.equal(state.actions, game.rules.actions - 1);
   assert.ok(game.trade(state, 'pickup-order', 'makers', undefined, start).error);
   assert.ok(game.trade(state, 'deliver-order', 'farmers', undefined, start).error);
-  state = reload(trade(state, 'buy-business', 'nursery'));
+  state = trade(state, 'buy-business', 'nursery');
+  while (state.actions > 0) state = trade(state, 'deposit-savings', 'savings', 100);
+  state = reload(state);
   assert.equal(state.actions, 0);
   assert.equal(game.monthlyDelivery(state).to, order.to);
   assert.ok(game.quote(state, 'deliver-order', order.to, undefined, state.clock.deadline).error);
@@ -121,4 +123,85 @@ test('the final score includes actual delivery earnings and awards Market Courie
   assert.equal(result.completedDeliveries, 3);
   assert.equal(result.deliveryEarnings, earned);
   assert.ok(result.achievements.includes('Market Courier'));
+});
+
+test('five actions can be spent each month and reloading cannot refill them', () => {
+  let state = fresh();
+  assert.equal(state.actions, 5);
+  for (let remaining = 4; remaining >= 0; remaining--) {
+    state = reload(trade(state, 'deposit-savings', 'savings', 100));
+    assert.equal(state.actions, remaining);
+  }
+  assert.match(game.trade(state, 'deposit-savings', 'savings', 100, start).error, /no actions left/i);
+  for (const timedOut of [true, false]) {
+    assert.equal(game.continueGame(settle(state, timedOut), start, random).actions, 5);
+  }
+  assert.equal(advance(trade(fresh(), 'buy-business', 'stand')).actions, 5);
+});
+
+test('older saves preserve spent actions, stand ownership, and completed reports', () => {
+  for (const remaining of [0, 1, 2]) {
+    const legacy = { ...fresh(), version: 1, actions: remaining };
+    const restored = reload(legacy);
+    assert.equal(restored.actions, remaining + 3);
+    assert.equal(reload(restored).actions, restored.actions);
+  }
+  assert.equal(reload({ ...fresh(), version: 1, actions: 3 }), null);
+  assert.equal(reload({ ...fresh(), actions: 6 }), null);
+  let legacy = settle(trade(advance(trade(fresh(), 'buy-business', 'stand')), 'upgrade-business', 'stand'));
+  legacy.version = 1;
+  legacy.actions = 1;
+  delete legacy.owned.stand.produce;
+  delete legacy.reports[1].profits[0].sales;
+  const archived = reload(legacy);
+  assert.equal(archived.actions, 1);
+  assert.equal(archived.owned.stand.produce, 'apples');
+  assert.equal(archived.owned.stand.upgraded, true);
+  assert.equal(archived.reports[1].profits[0].sales, undefined);
+  const next = game.continueGame(archived, start, random);
+  assert.equal(next.actions, 5);
+  assert.equal(next.cash, legacy.cash);
+  assert.equal(settle(next).reports[2].businessProfit, 30_000);
+});
+
+test('the produce choice sets demand, wholesale expense and the single payout after the opening month', () => {
+  const initial = fresh();
+  assert.equal(game.selectStandProduce(initial, 'herbs', start), initial);
+  const bought = trade(initial, 'buy-business', 'stand');
+  assert.equal(bought.owned.stand.produce, 'apples');
+  assert.equal(settle(bought).reports[0].profits.length, 0);
+  const frozen = game.pauseGame(bought, start + 1000, { interaction: true });
+  const chosen = game.selectStandProduce(frozen, 'strawberries', frozen.clock.deadline + 1);
+  assert.equal(chosen.cash, bought.cash);
+  assert.equal(chosen.actions, bought.actions);
+  assert.equal(chosen.transactions.length, bought.transactions.length);
+  assert.equal(game.selectStandProduce(chosen, 'unknown', start), chosen);
+  assert.equal(game.selectStandProduce(bought, 'herbs', bought.clock.deadline), bought);
+  const paused = game.pauseGame(bought, start + 1000);
+  assert.equal(game.selectStandProduce(paused, 'herbs', start + 1000), paused);
+  const opened = advance(reload(chosen));
+  const apples = game.selectStandProduce(opened, 'apples', start);
+  const sale = game.eligibleBusinesses(opened)[0].sales;
+  assert.deepEqual({ ...sale }, { product: 'strawberries', units: 70, revenue: 42_000, cost: 21_000, profit: 21_000 });
+  for (const timedOut of [false, true]) {
+    const close = reload(settle(opened, timedOut));
+    assert.deepEqual({ ...close.reports[1].profits[0].sales }, { ...sale });
+    assert.equal(close.reports[1].businessProfit, 21_000);
+    assert.equal(close.cash - settle(apples, timedOut).cash, 6_000);
+    assert.equal(game.selectStandProduce(close, 'apples', start), close);
+  }
+  const upgraded = trade(opened, 'upgrade-business', 'stand');
+  assert.equal(upgraded.owned.stand.produce, 'strawberries');
+  assert.equal(settle(upgraded).reports[1].businessProfit, 36_000);
+  const boom = game.endMonth(upgraded, { now: start, random: () => 0 });
+  assert.equal(boom.reports[1].businessProfit, 54_000);
+  assert.equal(boom.reports[1].profits[0].sales.profit, 21_000);
+  const next = advance(opened);
+  assert.equal(game.eligibleBusinesses(next)[0].profit, 12_000);
+  const herbs = game.selectStandProduce(next, 'herbs', start);
+  assert.equal(game.eligibleBusinesses(herbs)[0].profit, 18_000);
+  const sold = trade(herbs, 'sell-business', 'stand');
+  assert.equal(sold.cash - herbs.cash, 120_000);
+  assert.equal(settle(sold).reports[2].profits.length, 0);
+  assert.equal(trade(sold, 'buy-business', 'stand').owned.stand.produce, 'apples');
 });
