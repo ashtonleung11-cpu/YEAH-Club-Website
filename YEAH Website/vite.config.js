@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react';
 const gameDirectory = new URL('../MONEYVERSE Game/', import.meta.url);
 const gameFiles = new Map([
   ['index.html', 'text/html'],
+  ['favicon.png', 'image/png'],
   ['game.css', 'text/css'],
   ['engine.js', 'text/javascript'],
   ['town.js', 'text/javascript'],
@@ -40,7 +41,7 @@ function serveMoneyverse() {
 
         try {
           const source = await readFile(new URL(filename, gameDirectory));
-          response.writeHead(200, { 'Content-Type': contentType + '; charset=utf-8' });
+          response.writeHead(200, { 'Content-Type': contentType.startsWith('text/') ? contentType + '; charset=utf-8' : contentType });
           response.end(request.method === 'HEAD' ? undefined : source);
         } catch (error) {
           next(error);
