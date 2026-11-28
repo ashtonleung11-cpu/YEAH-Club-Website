@@ -174,9 +174,11 @@
     return `<section class="metrics" id="game-hud" aria-label="Current game status">
       <div class="metric"><span class="metric-label">Month</span><strong>${state.month}<small> / ${rules.months}</small></strong>
         <div class="month-progress"><span class="progress" aria-hidden="true">${bars}</span>${state.phase === 'playing' ? `<small id="market-day">${marketDayLabel()}</small><small aria-hidden="true">·</small><span class="month-time">${countdown()} <small>left</small></span>` : ''}</div></div>
-      <div class="metric"><span class="metric-label">Liquid balance</span>
-        <strong id="liquid-balance" class="${balance.liquidBalance < 0 ? 'negative-balance' : ''}">${money(balance.liquidBalance)}</strong><small>Cash balance ${money(balance.cash)}</small>
+      <div class="metric"><span class="metric-label">Cash</span>
+        <strong id="cash-balance" class="${balance.cash < 0 ? 'negative-balance' : ''}">${money(balance.cash)}</strong>
         ${advance ? `<small class="payday-owed">Payday loan owed <b id="payday-owed">${money(balance.debt)}</b></small>` : ''}</div>
+      <div class="metric"><span class="metric-label">Liquid balance</span>
+        <strong id="liquid-balance" class="${balance.liquidBalance < 0 ? 'negative-balance' : ''}">${money(balance.liquidBalance)}</strong></div>
       <div class="metric"><span class="metric-label">Net worth gain</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>${Moneyverse.isTestRun(state) ? 'Developer test run' : 'Compared with starting $5,000'}</small></div>
       <div class="metric"><span class="metric-label">Actions left</span><strong>${state.actions}<small> / ${rules.actions}</small></strong><span class="pips" aria-hidden="true">${pips}</span></div>
     </section>`;
