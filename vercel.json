@@ -1,7 +1,7 @@
 {
   "framework": "vite",
-  "installCommand": "npm --prefix \"YEI Club Website\" ci",
-  "buildCommand": "npm --prefix \"YEI Club Website\" run build -- --outDir ../dist --emptyOutDir",
+  "installCommand": "npm --prefix \"YEAH Website\" ci",
+  "buildCommand": "npm --prefix \"YEAH Website\" run build -- --outDir ../dist --emptyOutDir",
   "outputDirectory": "dist",
   "functions": {
     "api/moneyverse/send-developer-code.mjs": {

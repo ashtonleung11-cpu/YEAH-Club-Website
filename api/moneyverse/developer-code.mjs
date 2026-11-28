@@ -1,3 +1,3 @@
-import { createDeveloperCodeHandler } from '../../YEI Club Website/server/developer-code.js';
+import { createDeveloperCodeHandler } from '../../YEAH Website/server/developer-code.js';
 
 export default { fetch: createDeveloperCodeHandler(process.env) };

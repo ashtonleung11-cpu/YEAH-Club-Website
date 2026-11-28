@@ -1,3 +1,3 @@
-import { handleHourlyDelivery } from '../../YEI Club Website/server/developer-mail.js';
+import { handleHourlyDelivery } from '../../YEAH Website/server/developer-mail.js';
 
 export default { fetch: handleHourlyDelivery };

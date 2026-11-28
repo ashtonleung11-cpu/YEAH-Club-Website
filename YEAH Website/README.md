@@ -97,7 +97,7 @@ The Play MONEYVERSE button opens `/moneyverse/index.html` in a new browser tab. 
 
 ## Deploy to Vercel
 
-Keep both project folders as siblings in the repository. In Vercel, use the repository root as Root Directory. The repository-level `vercel.json` installs and builds the website from `YEI Club Website`, writes its deployment output to the root `dist/`, and routes account requests to the repository-level `api/auth/` function.
+Keep both project folders as siblings in the repository. In Vercel, use the repository root as Root Directory. The repository-level `vercel.json` installs and builds the website from `YEAH Website`, writes its deployment output to the root `dist/`, and routes account requests to the repository-level `api/auth/` function.
 
 The build includes MONEYVERSE at `/moneyverse/index.html`. Use Node.js 24.x or a supported version that meets the website package's requirement.
 
