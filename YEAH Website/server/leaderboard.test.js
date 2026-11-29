@@ -34,18 +34,23 @@ test('only the authenticated developer can request a valid same-origin removal',
   }
 });
 
-test('only the developer receives identifiers for leaderboard removal', async () => {
-  const score = { name: 'Player One', netWorth: 550000, rank: 1 };
-  const getDatabase = () => ({
-    query: async () => ({ rows: [{ account_id: 'player-1', name: 'Player One', score_cents: '550000', rank: '1' }] }),
-  });
+test('leaderboard scores show gains from the starting balance and keep player IDs private', async () => {
+  const scores = [
+    { name: 'Player One', netWorth: 550_032, netWorthGain: 50_032, rank: 1 },
+    { name: 'Player Two', netWorth: 500_000, netWorthGain: 0, rank: 2 },
+    { name: 'Player Three', netWorth: 440_065, netWorthGain: -59_935, rank: 3 },
+  ];
+  const rows = scores.map(({ name, netWorth, rank }) => ({
+    account_id: 'player-' + rank, name, score_cents: String(netWorth), rank: String(rank),
+  }));
+  const getDatabase = () => ({ query: async () => ({ rows }) });
   for (const role of ['signed-out', 'member', 'developer']) {
     const canRemove = role === 'developer';
     const response = await handler(role, getDatabase)(new Request(endpoint));
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.deepEqual(await response.json(), {
       canRemove,
-      scores: [canRemove ? { ...score, playerId: 'player-1' } : score],
+      scores: canRemove ? scores.map(score => ({ ...score, playerId: 'player-' + score.rank })) : scores,
     });
   }
 });

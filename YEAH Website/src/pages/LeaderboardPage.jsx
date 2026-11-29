@@ -4,7 +4,9 @@ import { PageIntro } from '../components/ui';
 import { accounts } from '../content/accounts';
 
 const endpoint = '/api/moneyverse/leaderboard';
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
+const currency = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', signDisplay: 'exceptZero', trailingZeroDisplay: 'stripIfInteger',
+});
 
 export default function LeaderboardPage() {
   const { data: session } = accounts.useSession();
@@ -63,15 +65,15 @@ export default function LeaderboardPage() {
   }
 
   return <div className="container leaderboard-page">
-    <PageIntro label="MONEYVERSE" title="Leaderboard">Players are ranked by their best final net worth from a completed run.</PageIntro>
+    <PageIntro label="MONEYVERSE" title="Leaderboard">Players are ranked by their best net worth gain from a completed run.</PageIntro>
     <section className="leaderboard-panel" aria-label="MONEYVERSE scores">
       {notice && <p className="leaderboard-notice" role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
       {error ? <p role="alert">The leaderboard is temporarily unavailable.</p> : !scores
         ? <p role="status">Loading scores…</p> : scores.length === 0
         ? <p>No scores yet. Finish a run and be the first to post yours.</p>
         : <table className="leaderboard-table">
-          <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Final net worth</th></tr></thead>
-          <tbody>{scores.map(({ rank, name, netWorth, playerId }, index) => {
+          <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Net worth gain</th></tr></thead>
+          <tbody>{scores.map(({ rank, name, netWorthGain, playerId }, index) => {
             const confirming = canRemove && playerId === selectedPlayer;
             return <Fragment key={playerId ?? index}>
               <tr>
@@ -87,7 +89,7 @@ export default function LeaderboardPage() {
                     }}
                   >Remove</button>}
                 </th>
-                <td>{currency.format(netWorth / 100)}</td>
+                <td>{currency.format(netWorthGain / 100)}</td>
               </tr>
               {confirming && <tr className="leaderboard-confirmation"><td colSpan={3}>
                 <p>Remove all scores for <strong>{name}</strong>?</p>

@@ -139,7 +139,7 @@ The game ends after 12 months. A month-end net worth of $0 or below ends the run
 
 ### Leaderboard
 
-Sign in to YEAH before starting a new game to record a leaderboard run. After completing month 12, choose **Submit score** to post under your YEAH account name. The server verifies the run and ranks each account by its best final net worth. [Open the leaderboard](https://yeahub.org/leaderboard)
+Sign in to YEAH before starting a new game to record a leaderboard run. After completing month 12, choose **Submit score** to post under your YEAH account name. The server verifies the run and ranks each account by its best net worth gain over the starting $5,000. [Open the leaderboard](https://yeahub.org/leaderboard)
 
 ## Strategies and learning goals
 

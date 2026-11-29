@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import game from '../../MONEYVERSE Game/engine.js';
 import ranked from '../../MONEYVERSE Game/ranked.js';
 import { createAccountService, getSiteOrigin } from './accounts.js';
 
@@ -39,12 +40,16 @@ async function readLeaderboard(database, canRemove) {
       + 'FROM moneyverse_ranked_scores ORDER BY account_id, score_cents DESC, submitted_at, run_id) AS best '
       + 'ORDER BY score_cents DESC, submitted_at, run_id LIMIT 50',
     );
-    return rows.map(row => ({
-      name: row.name,
-      netWorth: Number(row.score_cents),
-      rank: Number(row.rank),
-      ...(canRemove ? { playerId: row.account_id } : {}),
-    }));
+    return rows.map(row => {
+      const netWorth = Number(row.score_cents);
+      return {
+        name: row.name,
+        netWorth,
+        netWorthGain: game.netGain(netWorth),
+        rank: Number(row.rank),
+        ...(canRemove ? { playerId: row.account_id } : {}),
+      };
+    });
   } catch (error) {
     if (error.code === '42P01') return [];
     throw error;

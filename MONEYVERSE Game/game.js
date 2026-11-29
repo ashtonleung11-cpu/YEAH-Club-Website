@@ -724,8 +724,8 @@
           ['Surprise bills paid', money(result.surpriseCosts)]])}
         ${ranked ? `<div class="score-submission">
           ${Number.isSafeInteger(best)
-            ? `<p role="status">Score verified. Your leaderboard best is <strong>${money(best)}</strong>.</p>`
-            : `<p id="score-status" class="small-note" role="status">Submitting shares your YEAH account name and final net worth.</p>
+            ? `<p role="status">Score verified. Your best net worth gain is <strong>${signedMoney(Moneyverse.netGain(best))}</strong>.</p>`
+            : `<p id="score-status" class="small-note" role="status">Submitting shares your YEAH account name and net worth gain.</p>
               <button type="button" class="button primary" data-action="submit-score">Submit score</button>`}
           <a class="button subtle game-link" href="${boardUrl}" target="_blank" rel="noopener">View leaderboard</a>
         </div>` : state.phase === 'finished' && !Moneyverse.isTestRun(state)
