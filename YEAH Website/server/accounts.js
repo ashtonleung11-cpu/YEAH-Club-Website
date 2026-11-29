@@ -71,7 +71,7 @@ export function openAccountMail(env) {
   return { sender, mail };
 }
 
-function createAccounts(env) {
+function createAccounts(env, getDatabase) {
   const origin = getSiteOrigin(env);
   const secret = required(env, 'BETTER_AUTH_SECRET');
   if (secret.length < 32) throw new AccountSetupError('Set a random BETTER_AUTH_SECRET of at least 32 characters.');
@@ -81,7 +81,7 @@ function createAccounts(env) {
     appName: 'YEAH Club',
     baseURL: origin,
     secret,
-    database: openAccountDatabase(env),
+    database: getDatabase(),
     logger: { disabled: true },
     emailAndPassword: {
       enabled: true,
@@ -134,9 +134,25 @@ const accountHeaders = {
   'Referrer-Policy': 'no-referrer',
 };
 
-export function createAccountHandler(env) {
-  let accounts;
-  return async request => {
+export function createAccountService(env) {
+  let accounts, database;
+  const getDatabase = () => database ??= openAccountDatabase(env);
+  const getAccounts = () => accounts ??= createAccounts(env, getDatabase);
+  const developerEmail = env.YEAH_DEVELOPER_EMAIL?.trim().toLowerCase();
+
+  async function getDeveloperRole(request) {
+    if (!request.headers.has('cookie')) return 'signed-out';
+    const session = await getAccounts().api.getSession({
+      headers: request.headers,
+      query: { disableCookieCache: true, disableRefresh: true },
+    });
+    const user = session?.user;
+    if (!user) return 'signed-out';
+    return developerEmail && user.emailVerified === true && user.email.toLowerCase() === developerEmail
+      ? 'developer' : 'member';
+  }
+
+  async function handle(request) {
     const path = new URL(request.url).pathname;
     const allowed = accountRoutes.get(path);
     if (!allowed) return Response.json({ code: 'NOT_FOUND' }, { status: 404, headers: accountHeaders });
@@ -145,8 +161,7 @@ export function createAccountHandler(env) {
       headers: { ...accountHeaders, Allow: allowed },
     });
     try {
-      accounts ??= createAccounts(env);
-      const response = await accounts.handler(request);
+      const response = await getAccounts().handler(request);
       const headers = new Headers(response.headers);
       for (const [name, value] of Object.entries(accountHeaders)) headers.set(name, value);
       return new Response(response.body, { status: response.status, headers });
@@ -157,5 +172,11 @@ export function createAccountHandler(env) {
         headers: accountHeaders,
       });
     }
-  };
+  }
+
+  return { handle, getDatabase, getDeveloperRole };
+}
+
+export function createAccountHandler(env) {
+  return createAccountService(env).handle;
 }

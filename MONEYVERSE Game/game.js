@@ -1,4 +1,4 @@
-(() => {
+(async () => {
   const { rules, businesses, localMarkets, investments, certificates, payday, coffee, incidents, poolIncident, events, failureMessages } = Moneyverse;
   const app = document.querySelector('#app');
   const service = document.querySelector('#service');
@@ -7,10 +7,16 @@
   const dialogContent = document.querySelector('#dialog-content');
   const incidentDialog = document.querySelector('#incident');
   const testToolsButton = document.querySelector('#test-tools-button');
-  const testMode = MoneyverseDeveloper.testTab();
+  const pauseToolsButton = pauseDialog.querySelector('[data-action="developer-tools"]');
+  const requestedTestMode = MoneyverseDeveloper.testTab();
+  let canDevelop = requestedTestMode && await MoneyverseDeveloper.hasAccess();
+  const testMode = canDevelop;
+  if (requestedTestMode && !testMode) {
+    try { MoneyverseDeveloper.setTestTab(false); } catch { /* Storage may be unavailable. */ }
+  }
   const testSaveKey = testMode ? MoneyverseDeveloper.saveKey : undefined;
+  let accessRequest;
   const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
-  const localTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   const money = cents => currency.format(cents / 100);
   const signedMoney = cents => cents > 0 ? `+${money(cents)}` : money(cents);
   const rate = points => `${points > 0 ? '+' : ''}${points / 100}%`;
@@ -729,7 +735,7 @@
     town?.dispose();
     town = null;
     if (screen === 'game' && state.phase === 'playing' && !state.clock) commit(Moneyverse.startClock(state));
-    if (testToolsButton) testToolsButton.hidden = location.protocol === 'file:' || (!testMode && screen === 'game' && !runEnded());
+    refreshDeveloperButtons();
     app.innerHTML = screen === 'home' ? startScreen() : runEnded() ? resultsScreen() : gameScreen();
     const stage = app.querySelector('.town-stage');
     if (stage) {
@@ -846,103 +852,33 @@
     if (!roundActive() || service.open || pauseDialog.open || syncRound() || !freezeRound(false)) return;
     document.querySelector('#pause-time').textContent = formatTime(clockSeconds());
     pauseDialog.querySelector('[data-action="home"]').textContent = storageAvailable ? 'Save and return to title' : 'Return to title';
-    const developerButton = pauseDialog.querySelector('[data-action="developer-code"]');
-    if (developerButton) {
-      developerButton.hidden = location.protocol === 'file:';
-      developerButton.textContent = testMode || MoneyverseDeveloper.unlocked() ? 'Developer tools' : 'Enter developer code';
-    }
     pauseDialog.showModal();
   }
 
-  function developerSchedule() {
-    return `<section class="inset code-schedule" aria-labelledby="code-schedule-title">
-      <h3 id="code-schedule-title">Developer code schedule</h3>
-      <p>Emails are sent automatically every hour. The windows below use your local time.</p>
-      ${rows([
-        ['This hour’s email window', '<time id="current-code-window"></time>'],
-        ['Next email window', '<time id="next-code-window"></time>'],
-        ['Time until next code', '<span id="next-code-countdown" role="timer" aria-label="Minutes and seconds until next code"></span>'],
-      ])}
-      <p class="small-note">Use the previous code during the first 20 minutes of the new hour while the next email arrives.</p>
-    </section>`;
+  function refreshDeveloperButtons() {
+    if (testToolsButton) testToolsButton.hidden = !canDevelop || (!testMode && screen === 'game' && !runEnded());
+    if (pauseToolsButton) pauseToolsButton.hidden = !canDevelop;
   }
 
-  function refreshDeveloperSchedule() {
-    const panel = dialog.open && dialog.querySelector('.code-schedule');
-    if (!panel) return;
-    const { currentWindow, nextWindow, secondsUntilNext } = MoneyverseDeveloper.codeSchedule();
-    const nextStart = String(nextWindow[0]);
-    if (panel.dataset.nextStart !== nextStart) {
-      panel.dataset.nextStart = nextStart;
-      for (const [id, window] of [['current-code-window', currentWindow], ['next-code-window', nextWindow]]) {
-        const time = panel.querySelector(`#${id}`);
-        time.dateTime = new Date(window[0]).toISOString();
-        time.textContent = localTime.formatRange(...window);
+  function refreshDeveloperAccess() {
+    if (accessRequest) return accessRequest;
+    accessRequest = MoneyverseDeveloper.hasAccess().then(allowed => {
+      canDevelop = allowed;
+      refreshDeveloperButtons();
+      if (!allowed) {
+        if (testMode) exitTest();
+        else if (dialog.open && dialog.querySelector('#developer-tools-form')) dialog.close();
       }
-    }
-    panel.querySelector('#next-code-countdown').textContent = formatTime(secondsUntilNext);
+      return allowed;
+    }).finally(() => { accessRequest = null; });
+    return accessRequest;
   }
 
-  function showDeveloperCode() {
-    openDialog({
-      title: 'Developer code',
-      body: `<p>Enter the current emailed code to unlock the game’s bug-testing tools.</p>
-        <form id="developer-code-form" class="money-form">
-          <label for="developer-code-input">Hourly code</label>
-          <div class="invest-fields">
-            <div class="amount-field"><input id="developer-code-input" name="code" type="text" required maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="developer-code-status"></div>
-            <button class="button primary" type="submit">Unlock tools</button>
-          </div>
-          <p id="developer-code-status" class="form-error" role="status"></p>
-        </form>${developerSchedule()}
-        ${testMode ? '<div class="button-row"><button class="button subtle" type="button" data-action="exit-test">Return to regular game</button></div>' : ''}`,
-      label: 'Close',
-    });
-    refreshDeveloperSchedule();
-    dialog.querySelector('#developer-code-input')?.focus();
-  }
-
-  async function submitDeveloperCode(event) {
-    const form = event.target;
-    if (form.id !== 'developer-code-form') return;
-    event.preventDefault();
-    const input = form.elements.code;
-    const submit = form.querySelector('button[type="submit"]');
-    const message = form.querySelector('#developer-code-status');
-    const run = state;
-    const requestedAt = performance.now();
-    submit.disabled = true;
-    input.removeAttribute('aria-invalid');
-    message.textContent = '';
-    try {
-      const response = await fetch('/api/moneyverse/developer-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: input.value }),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!dialog.open || !form.isConnected || state !== run) return;
-      if (response.status === 401) {
-        input.setAttribute('aria-invalid', 'true');
-        message.textContent = 'That code is invalid or expired. Use the latest email.';
-        input.focus();
-        return;
-      }
-      if (!response.ok) throw new Error('Code service unavailable');
-      const { validForMs } = await response.json();
-      if (!dialog.open || !form.isConnected || state !== run) return;
-      const elapsedMs = Math.ceil(performance.now() - requestedAt);
-      if (!Number.isSafeInteger(validForMs) || !MoneyverseDeveloper.unlock(validForMs - elapsedMs)) {
-        message.textContent = 'That code has expired. Use the latest email.';
-        return;
-      }
-      input.value = '';
-      showDeveloperTools();
-    } catch {
-      message.textContent = 'The code service is temporarily unavailable. Try again shortly.';
-    } finally {
-      submit.disabled = false;
-    }
+  async function openDeveloperTools() {
+    const fromPause = pauseDialog.open;
+    const fromScreen = screen;
+    if (!await refreshDeveloperAccess() || fromScreen !== screen || (fromPause && !pauseDialog.open)) return;
+    if (!dialog.open && !service.open && !incidentDialog.open) showDeveloperTools();
   }
 
   function hasLocalSave(key) {
@@ -951,20 +887,15 @@
   }
 
   function showDeveloperTools() {
-    if (!MoneyverseDeveloper.unlocked()) {
-      showDeveloperCode();
-      return;
-    }
     openDialog({
       title: 'Developer tools',
       body: MoneyverseDeveloper.controls(state, {
         active: testMode, live: roundActive(), money,
         saved: hasLocalSave(MoneyverseDeveloper.saveKey),
         checkpoint: hasLocalSave(MoneyverseDeveloper.checkpointKey),
-      }) + developerSchedule(),
+      }),
       label: pauseDialog.open ? 'Back to pause' : 'Back to game',
     });
-    refreshDeveloperSchedule();
   }
 
   function enterTest(updated) {
@@ -1004,7 +935,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function submitDeveloperTools(event) {
+  async function submitDeveloperTools(event) {
     const form = event.target;
     if (form.id !== 'developer-tools-form') return;
     event.preventDefault();
@@ -1014,10 +945,11 @@
       exitTest();
       return;
     }
-    if (!MoneyverseDeveloper.unlocked()) {
-      showDeveloperCode();
-      return;
-    }
+    if (!action || form.dataset.checking) return;
+    form.dataset.checking = 'true';
+    const allowed = await refreshDeveloperAccess();
+    delete form.dataset.checking;
+    if (!allowed || !dialog.open || !form.isConnected) return;
 
     try {
       if (action === 'resume-test' || action === 'restore') {
@@ -1446,11 +1378,8 @@
       case 'resume':
         resumePlay();
         break;
-      case 'developer-code':
-        showDeveloperTools();
-        break;
-      case 'exit-test':
-        exitTest();
+      case 'developer-tools':
+        openDeveloperTools();
         break;
       case 'interact':
         town?.interact();
@@ -1509,7 +1438,6 @@
     if (!dialog.open && !incidentDialog.open) town?.focus();
   });
   dialog.addEventListener('close', resumeAfterInteraction);
-  dialog.addEventListener('submit', submitDeveloperCode);
   dialog.addEventListener('submit', submitDeveloperTools);
   dialog.addEventListener('change', event => {
     if (event.target.id !== 'test-scenario') return;
@@ -1570,7 +1498,7 @@
   });
 
   document.querySelector('#home').addEventListener('click', goHome);
-  testToolsButton?.addEventListener('click', showDeveloperTools);
+  testToolsButton?.addEventListener('click', openDeveloperTools);
   document.querySelector('#how-to').addEventListener('click', showInstructions);
   document.querySelector('#about').addEventListener('click', () => openDialog({
     title: 'About MONEYVERSE',
@@ -1578,12 +1506,13 @@
   }));
 
   render();
+  if (!testMode) refreshDeveloperAccess();
   window.setInterval(syncRound, 200);
-  window.setInterval(refreshDeveloperSchedule, 1000);
   window.addEventListener('resize', paintMarketChart);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     syncRound();
-    refreshDeveloperSchedule();
+    refreshDeveloperAccess();
   });
+  window.addEventListener('focus', refreshDeveloperAccess);
 })();

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate, useOutletContext } from 'react-router';
 import { accounts, accountError } from '../content/accounts';
 import { PageIntro } from '../components/ui';
 
 export default function AccountPage() {
   const navigate = useNavigate();
   const { data: session, isPending, error } = accounts.useSession();
+  const { schedule } = useOutletContext();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -35,9 +36,13 @@ export default function AccountPage() {
           <div><dt>Display name</dt><dd>{session.user.name}</dd></div>
           <div><dt>Email address</dt><dd>{session.user.email}</dd></div>
           <div><dt>Email status</dt><dd>{session.user.emailVerified ? 'Verified' : 'Awaiting verification'}</dd></div>
+          {schedule.canEdit && <div><dt>Role</dt><dd>Developer</dd></div>}
         </dl>
         {notice && <p className="account-notice account-error" role="alert">{notice}</p>}
-        <button type="button" className="button button-ghost" onClick={logout} disabled={busy}>Log out</button>
+        <div className="account-actions">
+          {schedule.canEdit && <Link className="button" to="/activities#next-meeting">Manage next meeting</Link>}
+          <button type="button" className="button button-ghost" onClick={logout} disabled={busy}>Log out</button>
+        </div>
       </>}
     </section>
   </div>;

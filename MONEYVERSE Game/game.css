@@ -264,9 +264,6 @@ dialog::backdrop { background: #16291f9c; }
 .test-field input { width: 9rem; }
 .test-tools .small-note { font-size: .8rem; }
 .test-tools #test-status:not(:empty) { margin-top: 5px; color: var(--forest); font-weight: 700; }
-.code-schedule { margin-top: 13px; }
-.code-schedule .ledger div { flex-wrap: wrap; }
-.code-schedule .ledger dd { max-width: 100%; }
 #service { width: min(560px, calc(100% - 28px)); }
 #service:has(~ dialog[open])::backdrop { background: #16291f55; }
 .service-status { margin-top: 3px; color: var(--muted); font-size: .78rem; font-weight: 650; }

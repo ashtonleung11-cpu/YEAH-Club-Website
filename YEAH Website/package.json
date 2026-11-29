@@ -10,7 +10,6 @@
     "auth:migrate": "node --env-file-if-exists=.env.local server/migrate-accounts.js"
   },
   "dependencies": {
-    "@vercel/schedules": "0.0.3",
     "better-auth": "1.7.28",
     "lucide-react": "^0.468.0",
     "nodemailer": "10.6.1",

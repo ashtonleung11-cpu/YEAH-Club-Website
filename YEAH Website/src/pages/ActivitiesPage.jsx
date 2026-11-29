@@ -1,5 +1,6 @@
-import { BookOpen, GraduationCap, MessagesSquare, PenLine, Trophy, Users } from 'lucide-react';
+import { BookOpen, GraduationCap, MessagesSquare, Trophy } from 'lucide-react';
 import { Eyebrow, PageIntro, TextLink } from '../components/ui';
+import { NextMeeting } from '../components/ClubMeeting';
 import { activities } from '../content/club';
 
 const activityIcons = [BookOpen, GraduationCap, MessagesSquare];
@@ -13,10 +14,7 @@ export default function ActivitiesPage() {
     })}</section>
     <section className="activity-conversation"><div><Eyebrow>REAL QUESTIONS AND DIFFERENT PERSPECTIVES</Eyebrow><h2>Connect the ideas<br />to the world around you</h2><p>From GDP and inflation to the ways AI may change industries and employment, our discussions connect economic concepts with real life.</p><TextLink to="/about">Explore our focus</TextLink></div><div className="activity-question"><MessagesSquare size={30} /><span className="badge">A QUESTION TO EXPLORE</span><h3>How might AI change the way we work</h3><p>Bring your perspective. Listen to another. See where the conversation goes.</p></div></section>
     <div className="competition-note"><Trophy size={26} /><div><Eyebrow gold>LOOKING AHEAD</Eyebrow><h3>Ideas worth taking further</h3><p>YEAH may also participate in middle-school and high-school-level economics competitions. Participation and details will be shared when confirmed.</p></div></div>
-    <section className="meeting-details-panel" id="next-meeting" aria-labelledby="next-meeting-title" tabIndex={-1}>
-      <div className="material-heading"><Users size={26} aria-hidden="true" /><div><h2 id="next-meeting-title">Next club meeting</h2><p>Everyone is welcome. No prior economics knowledge is needed.</p></div></div>
-      <div className="author-placeholder"><PenLine size={18} aria-hidden="true" /><div><strong>Meeting details are pending</strong><p>The meeting time, room, and club contact will appear here once confirmed.</p></div></div>
-    </section>
+    <NextMeeting />
     <section className="club-resource-note"><BookOpen size={25} /><div><h2>Keep the conversation going</h2><p>Explore learning materials and optional projects on our resources page.</p></div><TextLink to="/resources">Browse resources</TextLink></section>
   </div>;
 }

@@ -3,7 +3,9 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, House, Menu, Users, X } from 'lucide-react';
 import { club } from '../content/club';
 import { accounts } from '../content/accounts';
+import { useClubMeeting } from '../content/meeting';
 import BackToTop from './BackToTop';
+import { MeetingAnnouncement } from './ClubMeeting';
 
 export function Brand({ showMark = true }) {
   return <Link to="/" className="brand" aria-label={`${club.shortName} Club home`}>{showMark && <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>}<span className="club-brand-text"><strong>{club.shortName}<span className="brand-accent"> CLUB</span></strong><small>{club.name.toUpperCase()}</small></span></Link>;
@@ -33,6 +35,7 @@ export default function Layout() {
   const menuButton = useRef(null);
   const isHome = location.pathname === '/';
   const { data: session } = accounts.useSession();
+  const schedule = useClubMeeting(session?.user?.id ?? null);
   const accountLinks = session?.user ? [['/account', 'Account']] : [['/login', 'Log in'], ['/signup', 'Sign up']];
 
   function goBack() {
@@ -64,6 +67,7 @@ export default function Layout() {
 
   return <>
     <a className="skip-link" href="#main-content">Skip to content</a>
+    <MeetingAnnouncement schedule={schedule} />
     <header className="site-header">
       <div className="container header-inner">
         <Brand showMark={false} />
@@ -82,7 +86,7 @@ export default function Layout() {
         </div>
         <span>{pages[location.pathname]?.title || 'Page not found'}</span>
       </div>}
-      <Outlet />
+      <Outlet context={{ schedule }} />
     </main>
     <footer className="site-footer">
       <div className="container footer-main"><div><Brand showMark={false} /><p>{club.slogan.lead} {club.slogan.emphasis}</p></div><nav aria-label="Footer navigation">{navigation.map(([to, text]) => <Link key={to} to={to}>{text}</Link>)}</nav></div>

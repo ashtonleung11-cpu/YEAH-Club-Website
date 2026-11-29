@@ -3,18 +3,6 @@
   "installCommand": "npm --prefix \"YEAH Website\" ci",
   "buildCommand": "npm --prefix \"YEAH Website\" run build -- --outDir ../dist --emptyOutDir",
   "outputDirectory": "dist",
-  "functions": {
-    "api/moneyverse/send-developer-code.mjs": {
-      "experimentalTriggers": [{ "type": "schedule/v1beta" }],
-      "maxDuration": 30
-    }
-  },
-  "schedules": {
-    "moneyverse-developer-code": {
-      "schedule": "0 * * * *",
-      "function": "api/moneyverse/send-developer-code"
-    }
-  },
   "redirects": [{ "source": "/moneyverse", "destination": "/moneyverse/index.html", "permanent": false }],
   "rewrites": [{ "source": "/((?!api/|assets/|fonts/|favicon.svg|moneyverse/).*)", "destination": "/index.html" }]
 }

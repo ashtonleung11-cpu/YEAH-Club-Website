@@ -57,7 +57,7 @@ Unknown routes display a helpful 404 page. Page changes update titles and descri
 - YEAH is open to everyone, regardless of prior economics knowledge. Website accounts are optional. Club information, resources, and MONEYVERSE are publicly accessible.
 - Economics competition participation is described as a possibility, not a confirmed event.
 
-Add confirmed meeting times, room, and contact in the Next club meeting section of `src/pages/ActivitiesPage.jsx`. Add approved learning materials through Resources. No schedule, donation rules, election procedures, or officer details have been invented. The website does not resolve or amend the constitution's conflicting provisions.
+The developer can publish confirmed meeting details under **Activities → Next club meeting**. Add approved learning materials through Resources. The website does not resolve or amend the constitution's conflicting provisions.
 
 ## Project structure
 
@@ -121,11 +121,13 @@ npm run auth:migrate
 
 For local signup testing, use `.env.example` as a template for `.env.local`, set local account and SMTP test settings, and run `npm run dev`. Match `APP_URL` to the Vite URL. A verification email contains a link that expires after one hour, and a verified account can then log in. The site offers a resend action for expired or missing links.
 
-## MONEYVERSE developer code
+## Developer access and club meetings
 
-Set `MONEYVERSE_DEVELOPER_EMAIL` to the private recipient and `MONEYVERSE_DEVELOPER_CODE_SECRET` to a random 64-character hexadecimal secret in the Vercel production environment. The hourly `moneyverse-developer-code` schedule calls a private function that sends through the club’s SMTP service. The function uses PostgreSQL to record successful deliveries and skip repeat sends in the same hour.
+Set `YEAH_DEVELOPER_EMAIL` in the server environment to the developer's YEAH account address. The server requires a signed-in account with that verified address. The developer's Account page links to the meeting editor.
 
-A new code starts on the hour. The previous code stays valid for 20 minutes after the hour to cover scheduled email delivery. In the published game, choose **Pause → Enter developer code** and paste the latest code from the email to unlock bug-testing tools in that browser tab. Open a separate test save or copy your regular run into it. Use a built-in scenario, control time and events, adjust cash and actions, teleport, restore a checkpoint, or download a snapshot. **Return to regular game** switches back to the regular save.
+In Activities, publish a date and Pacific start time with an optional location and note. Choose whether the same details appear in the announcement at the top of the club site. Visitors can dismiss an announcement until it is updated. Use **Unpublish meeting** to remove the current listing.
+
+Open MONEYVERSE from the same site while signed in to see **Developer tools** on the title screen or under **Pause**. The tools use a separate browser save with scenarios, time and event controls, checkpoints, and snapshots. **Return to regular game** switches back to the regular save.
 
 ## Credits
 

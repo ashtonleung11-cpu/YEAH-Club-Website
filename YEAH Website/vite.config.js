@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { defineConfig, loadEnv } from 'vite';
 import { toNodeHandler } from 'better-auth/node';
-import { createAccountHandler } from './server/accounts.js';
-import { createDeveloperCodeHandler } from './server/developer-code.js';
+import { createAccountService } from './server/accounts.js';
+import { createClubHandler, developerAccessPath, meetingPath } from './server/club.js';
 import react from '@vitejs/plugin-react';
 
 const gameDirectory = new URL('../MONEYVERSE Game/', import.meta.url);
@@ -58,11 +58,13 @@ function serveMoneyverse() {
 }
 
 function serveApi(env) {
-  const handleAccounts = toNodeHandler(createAccountHandler(env));
-  const handleDeveloperCode = toNodeHandler(createDeveloperCodeHandler(env));
+  const accounts = createAccountService(env);
+  const handleAccounts = toNodeHandler(accounts.handle);
+  const handleClub = toNodeHandler(createClubHandler(env, accounts));
   function install(server) {
     server.middlewares.use((request, response, next) => {
-      if (request.url === '/api/moneyverse/developer-code') return handleDeveloperCode(request, response);
+      const pathname = request.url?.split('?')[0];
+      if (pathname === developerAccessPath || pathname === meetingPath) return handleClub(request, response);
       if (!request.url?.startsWith('/api/auth/')) return next();
       request.headers['x-yei-client-ip'] = request.socket.remoteAddress || '127.0.0.1';
       return handleAccounts(request, response);

@@ -2,9 +2,6 @@ const MoneyverseDeveloper = (() => {
   const saveKey = 'moneyverse-test-save-v1';
   const checkpointKey = 'moneyverse-test-checkpoint-v1';
   const tabKey = 'moneyverse-test-tab';
-  const accessKey = 'moneyverse-test-access-until';
-  const hourMs = 60 * 60 * 1000;
-  const emailWindowMs = 15 * 60 * 1000;
 
   const scenarios = {
     fresh: { name: 'Fresh test', description: 'Start in Town Center with $5,000 and five actions.' },
@@ -29,24 +26,18 @@ const MoneyverseDeveloper = (() => {
     else sessionStorage.removeItem(tabKey);
   }
 
-  function unlocked(now = Date.now()) {
-    return Number(tabValue(accessKey)) > now;
-  }
-
-  function unlock(validForMs, now = Date.now()) {
-    if (!Number.isSafeInteger(validForMs) || validForMs <= 0 || validForMs > 2 * hourMs) return false;
-    sessionStorage.setItem(accessKey, String(now + validForMs));
-    return true;
-  }
-
-  function codeSchedule(now = Date.now()) {
-    const start = Math.floor(now / hourMs) * hourMs;
-    const next = start + hourMs;
-    return {
-      currentWindow: [start, start + emailWindowMs],
-      nextWindow: [next, next + emailWindowMs],
-      secondsUntilNext: Math.ceil((next - now) / 1000),
-    };
+  async function hasAccess() {
+    if (location.protocol === 'file:') return false;
+    try {
+      const response = await fetch('/api/moneyverse/developer-access', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal: AbortSignal.timeout(8000),
+      });
+      return response.ok && (await response.json()).allowed === true;
+    } catch {
+      return false;
+    }
   }
 
   function pauseTest(state, now = Date.now()) {
@@ -173,6 +164,6 @@ const MoneyverseDeveloper = (() => {
     </form>`;
   }
 
-  return { saveKey, checkpointKey, scenarios, testTab, setTestTab, unlocked, unlock, pauseTest, makeScenario,
-    stepClock, triggerBill, snapshot, controls, codeSchedule };
+  return { saveKey, checkpointKey, scenarios, testTab, setTestTab, hasAccess, pauseTest, makeScenario,
+    stepClock, triggerBill, snapshot, controls };
 })();
