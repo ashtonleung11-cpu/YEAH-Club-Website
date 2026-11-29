@@ -416,3 +416,16 @@ section[tabindex="-1"]:focus { outline: none; }
 .account-details dt { color: var(--muted); }
 .account-details dd { margin: 3px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .account-panel > .account-notice { margin-bottom: 16px; }
+
+.leaderboard-page { padding-bottom: 60px; }
+.leaderboard-panel { width: min(100%, 760px); background: var(--panel); border: 1px solid #d5dfcc; border-radius: 16px; padding: clamp(14px, 3vw, 26px); }
+.leaderboard-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+.leaderboard-table :is(td, th) { text-align: left; padding: 10px 5px; overflow-wrap: anywhere; }
+.leaderboard-table thead th { color: var(--muted); font-weight: 600; }
+.leaderboard-table :is(td, th):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.leaderboard-table th:first-child { width: 19%; white-space: nowrap; }
+.leaderboard-table th:last-child { width: 36%; }
+.leaderboard-table tbody tr { border-top: 1px solid var(--line); }
+.leaderboard-table tbody th { font-weight: 650; }
+.leaderboard-entry, .play-links { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
+.leaderboard-entry { margin-top: 20px; }

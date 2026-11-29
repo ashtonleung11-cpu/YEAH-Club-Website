@@ -3,6 +3,7 @@ import { defineConfig, loadEnv } from 'vite';
 import { toNodeHandler } from 'better-auth/node';
 import { createAccountService } from './server/accounts.js';
 import { createClubHandler, developerAccessPath, meetingPath } from './server/club.js';
+import { createLeaderboardHandler, leaderboardPath } from './server/leaderboard.js';
 import react from '@vitejs/plugin-react';
 
 const gameDirectory = new URL('../MONEYVERSE Game/', import.meta.url);
@@ -11,6 +12,7 @@ const gameFiles = new Map([
   ['favicon.png', 'image/png'],
   ['game.css', 'text/css'],
   ['engine.js', 'text/javascript'],
+  ['ranked.js', 'text/javascript'],
   ['town.js', 'text/javascript'],
   ['developer-tools.js', 'text/javascript'],
   ['market-chart.js', 'text/javascript'],
@@ -61,10 +63,12 @@ function serveApi(env) {
   const accounts = createAccountService(env);
   const handleAccounts = toNodeHandler(accounts.handle);
   const handleClub = toNodeHandler(createClubHandler(env, accounts));
+  const handleLeaderboard = toNodeHandler(createLeaderboardHandler(env, accounts));
   function install(server) {
     server.middlewares.use((request, response, next) => {
       const pathname = request.url?.split('?')[0];
       if (pathname === developerAccessPath || pathname === meetingPath) return handleClub(request, response);
+      if (pathname === leaderboardPath) return handleLeaderboard(request, response);
       if (!request.url?.startsWith('/api/auth/')) return next();
       request.headers['x-yei-client-ip'] = request.socket.remoteAddress || '127.0.0.1';
       return handleAccounts(request, response);

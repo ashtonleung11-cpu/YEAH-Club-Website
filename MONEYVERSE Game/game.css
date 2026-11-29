@@ -42,6 +42,7 @@ strong, dd { font-variant-numeric: tabular-nums; }
 .mark i:nth-child(2) { height: 9px; }
 .mark i:nth-child(3) { height: 14px; }
 .plain { padding-inline: 8px; font-size: .88rem; font-weight: 650; }
+.game-link { display: inline-block; text-decoration: none; }
 .plain:hover, .text-button:hover { text-decoration: underline; text-underline-offset: .2em; }
 .footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-block: 24px; color: var(--muted); font-size: .76rem; }
 .footer span:first-child { font-weight: 800; letter-spacing: .08em; }
@@ -250,6 +251,8 @@ label.stand-product { cursor: pointer; }
 .achievements { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 22px; }
 .achievements li { color: var(--forest); background: var(--lime); padding: 5px 8px; border-radius: 6px; font-size: .78rem; font-weight: 800; }
 .result-details h2:not(:first-child), .result-details .button-row { margin-top: 14px; }
+.score-submission { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.score-submission p { flex-basis: 100%; }
 
 dialog { width: min(530px, calc(100% - 28px)); max-height: calc(100% - 28px); padding: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); box-shadow: 0 18px 70px #14271d33; overflow: auto; }
 dialog::backdrop { background: #16291f9c; }

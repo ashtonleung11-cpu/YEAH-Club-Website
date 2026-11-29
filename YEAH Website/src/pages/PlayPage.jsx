@@ -19,7 +19,7 @@ export default function PlayPage() {
         <div className="panel-heading"><Flag size={19} aria-hidden="true" /><h2>The mission</h2></div>
         <p>Start with $5,000. Explore the town, build businesses, and trade simulated investments. You get five actions and up to five minutes of active play each month.</p>
         <p>Play 12 in-game months. Close a month early at the Town Center or let its timer run out. Your score is the change in your net worth from the starting $5,000.</p>
-        <TextLink to="/how-to-play">Read the game guide</TextLink>
+        <div className="play-links"><TextLink to="/how-to-play">Read the game guide</TextLink><TextLink to="/leaderboard">Leaderboard</TextLink></div>
       </section>
       <section className="info-panel controls-panel">
         <div className="panel-heading"><Keyboard size={20} aria-hidden="true" /><h2>Getting around</h2></div>

@@ -3,6 +3,7 @@ import Layout from './components/Layout';
 import HomePage from './pages/HomePage';
 import PlayPage from './pages/PlayPage';
 import HowToPlayPage from './pages/HowToPlayPage';
+import LeaderboardPage from './pages/LeaderboardPage';
 import AboutPage from './pages/AboutPage';
 import ActivitiesPage from './pages/ActivitiesPage';
 import ResourcesPage from './pages/ResourcesPage';
@@ -17,6 +18,7 @@ export default function App() {
     <Route index element={<HomePage />} />
     <Route path="play" element={<PlayPage />} />
     <Route path="how-to-play" element={<HowToPlayPage />} />
+    <Route path="leaderboard" element={<LeaderboardPage />} />
     <Route path="about" element={<AboutPage />} />
     <Route path="activities" element={<ActivitiesPage />} />
     <Route path="resources" element={<ResourcesPage />} />

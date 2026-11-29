@@ -41,6 +41,7 @@ The primary navigation is **Home · About · Activities · Resources**. All four
 | `/play` | MONEYVERSE launch page and controls |
 | `/moneyverse/index.html` | Playable MONEYVERSE game |
 | `/how-to-play` | MONEYVERSE rules, financial examples, and scoring |
+| `/leaderboard` | Best final net worth for each player who has submitted a completed regular run |
 | `/resources/moneyverse` | Game project background, development placeholders, credits |
 | `/resources/slideshow` | Presentation downloads with an empty state until files are added |
 

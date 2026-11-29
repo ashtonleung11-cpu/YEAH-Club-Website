@@ -140,13 +140,17 @@ export function createAccountService(env) {
   const getAccounts = () => accounts ??= createAccounts(env, getDatabase);
   const developerEmail = env.YEAH_DEVELOPER_EMAIL?.trim().toLowerCase();
 
-  async function getDeveloperRole(request) {
-    if (!request.headers.has('cookie')) return 'signed-out';
+  async function getSignedInUser(request) {
+    if (!request.headers.has('cookie')) return null;
     const session = await getAccounts().api.getSession({
       headers: request.headers,
       query: { disableCookieCache: true, disableRefresh: true },
     });
-    const user = session?.user;
+    return session?.user ?? null;
+  }
+
+  async function getDeveloperRole(request) {
+    const user = await getSignedInUser(request);
     if (!user) return 'signed-out';
     return developerEmail && user.emailVerified === true && user.email.toLowerCase() === developerEmail
       ? 'developer' : 'member';
@@ -174,7 +178,7 @@ export function createAccountService(env) {
     }
   }
 
-  return { handle, getDatabase, getDeveloperRole };
+  return { handle, getDatabase, getSignedInUser, getDeveloperRole };
 }
 
 export function createAccountHandler(env) {

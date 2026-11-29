@@ -137,6 +137,10 @@ The game ends after 12 months. A month-end net worth of $0 or below ends the run
 | Comeback Champion | Recovering by the final month from a monthly net worth drop of at least $350 |
 | Risk Manager | Finishing with positive net worth and zero debt |
 
+### Leaderboard
+
+Sign in to YEAH before starting a new game to record a leaderboard run. After completing month 12, choose **Submit score** and enter the display name you want other players to see. The server verifies the run and ranks each account by its best final net worth. [Open the leaderboard](https://yeahub.org/leaderboard)
+
 ## Strategies and learning goals
 
 Try building a business, investing, delivering orders, or splitting your cash between several options. Bills and economic events can change the outcome of the same strategy across runs. Compare reports to see which choices left you cash for surprises and which earned the most over the year.
@@ -145,7 +149,7 @@ The game gives students practice budgeting, managing cash flow, comparing risks,
 
 ## Future ideas
 
-Possible additions include multiplayer club competitions, more businesses and missions, a larger town, character customization, leaderboards, and more detailed economic systems.
+Possible additions include multiplayer club competitions, more businesses and missions, a larger town, character customization, and more detailed economic systems.
 
 ## Playing and saving locally
 

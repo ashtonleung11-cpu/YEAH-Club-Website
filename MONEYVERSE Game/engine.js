@@ -1198,7 +1198,9 @@ const Moneyverse = (() => {
     incidents, poolIncident, events, monthlyEvents, failureMessages, newGame, startClock, pauseGame, resumeGame, isManuallyPaused,
     coffeeTimeLeft, chargeIncident, chargePoolRepair, totals,
     eligibleBusinesses, maturityMonth, interest, paydayInterest, paydayBalance, earlyPaydayRepayments, netGain, marketDay,
-    marketPrices, marketTrend, averageBuyIn, advanceMarket, priceHistory, quote, trade, setTestCash, isTestRun,
+    marketPrices, marketTrend, averageBuyIn, advanceMarket, elapsedMonthMs, seededRandom, priceHistory, quote, trade, setTestCash, isTestRun,
     transactionLabel, endMonth, continueGame, results, load, save,
   };
 })();
+
+if (typeof module === 'object' && module.exports) module.exports = Moneyverse;

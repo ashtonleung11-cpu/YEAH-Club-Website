@@ -16,6 +16,9 @@
   }
   const testSaveKey = testMode ? MoneyverseDeveloper.saveKey : undefined;
   let accessRequest;
+  const boardUrl = location.pathname.startsWith('/moneyverse/') ? '/leaderboard' : 'https://yeahub.org/leaderboard';
+  const rankingEndpoint = '/api/moneyverse/leaderboard';
+  let startingRun = false;
   const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
   const money = cents => currency.format(cents / 100);
   const signedMoney = cents => cents > 0 ? `+${money(cents)}` : money(cents);
@@ -102,6 +105,13 @@
     }
   }
 
+  function playTrade(type, id, amount) {
+    const now = Date.now();
+    const result = Moneyverse.trade(state, type, id, amount, now);
+    if (!result.error) result.state = MoneyverseRanked.record(state, result.state, { kind: 'trade', type, id, amount }, now);
+    return result;
+  }
+
   function rows(items) {
     return `<dl class="ledger">${items.map(([label, value, valueTone = '']) =>
       `<div><dt>${label}</dt><dd class="${valueTone}">${value}</dd></div>`).join('')}</dl>`;
@@ -185,7 +195,7 @@
         ${advance ? `<small class="payday-owed">Payday loan owed <b id="payday-owed">${money(balance.debt)}</b></small>` : ''}</div>
       <div class="metric"><span class="metric-label">Liquid balance</span>
         <strong id="liquid-balance" class="${balance.liquidBalance < 0 ? 'negative-balance' : ''}">${money(balance.liquidBalance)}</strong></div>
-      <div class="metric"><span class="metric-label">Net worth gain</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>${Moneyverse.isTestRun(state) ? 'Developer test run' : 'Compared with starting $5,000'}</small></div>
+      <div class="metric"><span class="metric-label">Net worth gain</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>${Moneyverse.isTestRun(state) ? 'Developer test run' : MoneyverseRanked.runOf(state) ? 'Leaderboard run' : 'Compared with starting $5,000'}</small></div>
       <div class="metric"><span class="metric-label">Actions left</span><strong>${state.actions}<small> / ${rules.actions}</small></strong><span class="pips" aria-hidden="true">${pips}</span></div>
     </section>`;
   }
@@ -688,6 +698,8 @@
     const result = Moneyverse.results(state);
     const failure = result.failure ? failureMessages[result.failure] : '';
     const score = Moneyverse.netGain(result.netWorth);
+    const ranked = state.phase === 'finished' ? MoneyverseRanked.runOf(state) : null;
+    const best = ranked?.bestNetWorth;
     return `<section class="results">
       <div class="results-hero${failure ? ' failed' : ''}">
         ${failure
@@ -710,6 +722,13 @@
           ...(result.paydayInterestPaid ? [['Interest on payday advances', money(result.paydayInterestPaid), 'loss']] : []),
           ...(result.paydayFees ? [['Fees on earlier payday advances', money(result.paydayFees), 'loss']] : []),
           ['Surprise bills paid', money(result.surpriseCosts)]])}
+        ${ranked ? `<div class="score-submission">
+          ${Number.isSafeInteger(best)
+            ? `<p role="status">Score verified. Your leaderboard best is <strong>${money(best)}</strong>.</p>`
+            : '<button type="button" class="button primary" data-action="submit-score">Submit score</button>'}
+          <a class="button subtle game-link" href="${boardUrl}" target="_blank" rel="noopener">View leaderboard</a>
+        </div>` : state.phase === 'finished' && !Moneyverse.isTestRun(state)
+          ? '<p class="small-note score-submission">Sign in before starting a new run to submit a leaderboard score.</p>' : ''}
         <div class="button-row"><button class="button primary" data-action="play-again">Play again</button><button class="button subtle" data-action="home">Return to homepage</button></div>
       </section>
     </section>`;
@@ -808,7 +827,7 @@
   }
 
   function buyCoffee() {
-    const result = Moneyverse.trade(state, 'buy-coffee', 'coffee');
+    const result = playTrade('buy-coffee', 'coffee');
     if (result.error) {
       refreshCoffee();
       return;
@@ -1061,7 +1080,7 @@
     for (const overlay of [incidentDialog, dialog, service]) {
       if (overlay.open) overlay.close();
     }
-    commit(Moneyverse.endMonth(state, { timedOut }));
+    commit(MoneyverseRanked.closeMonth(state, timedOut, timedOut ? state.clock.deadline : Date.now()));
     notice = '';
     render();
   }
@@ -1074,7 +1093,7 @@
   function handlePoolEntry(player) {
     const next = Moneyverse.chargePoolRepair(state);
     if (next === state) return false;
-    commit({ ...next, player });
+    commit(MoneyverseRanked.record(state, { ...next, player }, { kind: 'pool' }, Date.now()));
     refreshHud();
     showIncident(poolIncident, next.poolRepair.cost);
     return true;
@@ -1125,7 +1144,7 @@
     if (state.clock.charged || incidentDialog.open || now < state.clock.incidentAt) return false;
     town?.pause();
     const event = incidents[state.clock.incidentId];
-    commit(Moneyverse.chargeIncident(state));
+    commit(MoneyverseRanked.record(state, Moneyverse.chargeIncident(state), { kind: 'bill' }, now));
     refreshHud();
     showIncident(event, state.clock.incidentCost);
     return true;
@@ -1234,7 +1253,7 @@
       label: current ? (finalMonth || failure ? 'See final results' : `Continue to month ${report.month + 1}`) : 'Close report',
       kind: current ? 'report' : 'info',
       confirm: current ? () => {
-        commit(Moneyverse.continueGame(state));
+        commit(MoneyverseRanked.nextMonth(state, Date.now()));
         render({ focus: true });
       } : undefined,
     });
@@ -1280,7 +1299,7 @@
       label: confirmLabels[type] ?? 'Confirm trade',
       cancel: true,
       confirm: () => {
-        const result = Moneyverse.trade(state, type, id, amount);
+        const result = playTrade(type, id, amount);
         if (result.error) {
           refreshService(result.error, true);
           return;
@@ -1322,12 +1341,96 @@
     });
   }
 
-  function startGame() {
+  function leaderboardRequest(body, timeout) {
+    return fetch(rankingEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
+    });
+  }
+
+  function showScoreSubmission() {
+    const run = state.phase === 'finished' && MoneyverseRanked.runOf(state);
+    if (!run || Number.isSafeInteger(run.bestNetWorth)) return;
+    openDialog({
+      title: 'Submit score',
+      body: `<form id="leaderboard-submission" class="money-form">
+        <p>Choose the name that will appear beside your final net worth.</p>
+        <label for="leaderboard-name">Public display name</label>
+        <div class="invest-fields">
+          <div class="amount-field"><input id="leaderboard-name" name="name" type="text" maxlength="32" autocomplete="off" required></div>
+          <button class="button primary" type="submit">Post score</button>
+        </div>
+        <p class="form-error" role="status"></p>
+      </form>`,
+      label: 'Back to results',
+    });
+    dialog.querySelector('#leaderboard-name')?.focus();
+  }
+
+  async function submitScore(event) {
+    const form = event.target;
+    if (form.id !== 'leaderboard-submission') return;
+    event.preventDefault();
+    const run = state?.phase === 'finished' && MoneyverseRanked.runOf(state);
+    const button = form.querySelector('button[type="submit"]');
+    if (!run || button.disabled) return;
+    const status = form.querySelector('[role="status"]');
+    button.disabled = true;
+    status.textContent = 'Verifying your run…';
+    try {
+      const response = await leaderboardRequest({
+        action: 'submit',
+        token: run.token,
+        events: run.events,
+        netWorth: Moneyverse.results(state).netWorth,
+        name: form.elements.name.value,
+      }, 10000);
+      const result = await response.json();
+      if (!response.ok) {
+        const errors = {
+          LOGIN_REQUIRED: 'Sign in to YEAH with the account you started this run with.',
+          RUN_ACCOUNT_REQUIRED: 'Switch to the YEAH account you started this run with.',
+          INVALID_NAME: 'Enter a public display name of up to 32 characters.',
+          INVALID_RUN: 'The server could not verify this run. Start a fresh game to try again.',
+          RUN_ALREADY_SUBMITTED: 'This run already has a score on the leaderboard.',
+        };
+        status.textContent = errors[result.code] ?? 'The leaderboard is unavailable. Try again shortly.';
+        return;
+      }
+      if (!Number.isSafeInteger(result.bestNetWorth)) throw new Error('Invalid leaderboard reply.');
+      if (MoneyverseRanked.runOf(state)?.token !== run.token) return;
+      commit({ ...state, rankedRun: { ...run, bestNetWorth: result.bestNetWorth } });
+      if (form.isConnected) dialog.close();
+      render({ focus: true });
+    } catch {
+      status.textContent = 'The leaderboard is unavailable. Try again shortly.';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function startGame() {
+    if (startingRun) return;
+    startingRun = true;
     notice = '';
+    freezeRound(false);
+    let ticket = null;
+    if (!testMode && location.protocol !== 'file:') {
+      try {
+        const response = await leaderboardRequest({ action: 'start' }, 4000);
+        if (response.ok) ticket = await response.json();
+        else if (![401, 404, 405].includes(response.status)) throw new Error('Leaderboard unavailable.');
+      } catch {
+        notice = 'Leaderboard unavailable for this run.';
+      }
+    }
     if (pauseDialog.open) pauseDialog.close();
-    const started = Moneyverse.newGame(MoneyverseTown.spawn);
+    const started = MoneyverseRanked.start(MoneyverseTown.spawn, Date.now(), ticket);
     commit(testMode ? { ...started, testRun: true } : started);
     screen = 'game';
+    startingRun = false;
     render({ focus: true });
   }
 
@@ -1354,7 +1457,7 @@
 
   function handleAction(event) {
     const button = event.target.closest('button[data-action]');
-    if (!button || syncRound()) return;
+    if (!button || startingRun || syncRound()) return;
     const { action, type, id, month } = button.dataset;
     switch (action) {
       case 'play':
@@ -1370,6 +1473,9 @@
         break;
       case 'play-again':
         startGame();
+        break;
+      case 'submit-score':
+        showScoreSubmission();
         break;
       case 'restart':
         restart();
@@ -1441,6 +1547,7 @@
   });
   dialog.addEventListener('close', resumeAfterInteraction);
   dialog.addEventListener('submit', submitDeveloperTools);
+  dialog.addEventListener('submit', submitScore);
   dialog.addEventListener('change', event => {
     if (event.target.id !== 'test-scenario') return;
     const scenario = MoneyverseDeveloper.scenarios[event.target.value];
@@ -1500,6 +1607,7 @@
   });
 
   document.querySelector('#home').addEventListener('click', goHome);
+  document.querySelector('#leaderboard-link').href = boardUrl;
   testToolsButton?.addEventListener('click', openDeveloperTools);
   document.querySelector('#how-to').addEventListener('click', showInstructions);
   document.querySelector('#about').addEventListener('click', () => openDialog({

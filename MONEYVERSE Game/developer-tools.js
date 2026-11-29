@@ -41,6 +41,8 @@ const MoneyverseDeveloper = (() => {
   }
 
   function pauseTest(state, now = Date.now()) {
+    const { rankedRun, ...copy } = state;
+    state = copy;
     if (state.phase !== 'playing') return { ...state, testRun: true };
     const started = Moneyverse.startClock({ ...state, testRun: true }, now);
     if (started.clock.pausedAt === undefined) return Moneyverse.pauseGame(started, now);

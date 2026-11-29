@@ -19,6 +19,7 @@ const pages = {
   '/resources': { title: 'Club Resources', description: 'Explore YEAH learning topics, club presentations, and the MONEYVERSE financial RPG.' },
   '/resources/slideshow': { title: 'Club Slide Show', description: 'Revisit YEAH student-led presentations in the club slide show.' },
   '/play': { title: 'Play MONEYVERSE', description: 'Play MONEYVERSE, a browser-based financial RPG and extra learning resource for YEAH.' },
+  '/leaderboard': { title: 'MONEYVERSE Leaderboard', description: 'See the highest final net worth achieved in MONEYVERSE.' },
   '/signup': { title: 'Sign up', description: 'Create a YEAH Club account.' },
   '/login': { title: 'Log in', description: 'Log in to your YEAH Club account.' },
   '/account': { title: 'Your account', description: 'View your YEAH Club account.' },
@@ -46,7 +47,7 @@ export default function Layout() {
 
   function isCurrent(to) {
     return location.pathname === to
-      || (to === '/resources' && (location.pathname.startsWith('/resources/') || ['/play', '/how-to-play'].includes(location.pathname)));
+      || (to === '/resources' && (location.pathname.startsWith('/resources/') || ['/play', '/how-to-play', '/leaderboard'].includes(location.pathname)));
   }
 
   useEffect(() => {
