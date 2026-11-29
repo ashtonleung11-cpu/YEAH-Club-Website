@@ -1300,22 +1300,24 @@
 
   function showInstructions() {
     const touch = window.matchMedia('(pointer: coarse)').matches;
+    const billCosts = Object.values(incidents).map(bill => bill.cost);
+    const advances = new Intl.ListFormat('en-US', { type: 'disjunction' }).format(payday.amounts.map(money));
     openDialog({
       title: 'How to play',
       body: `<ol class="instructions">
-        <li><strong>${touch ? 'Hold a direction button to move.' : 'Explore with WASD or the arrow keys.'}</strong> Walk up to a person or the Town Center sign and ${touch ? 'tap Interact' : 'press E'} when prompted. ${touch ? 'Tap Pause to pause while exploring.' : 'Press Esc to close a menu or pause while exploring.'}</li>
-        <li><strong>Start with $5,000.</strong> Visit the Business Owner to buy or manage businesses, the Banker to save or open a CD, and the Investment Advisor to trade.</li>
+        <li><strong>${touch ? 'Hold a direction button to move.' : 'Explore with WASD or the arrow keys.'}</strong> Walk up to a person, entrance, or the Town Center sign and ${touch ? 'tap Interact' : 'press E'} when prompted. ${touch ? 'Tap Pause to pause while exploring.' : 'Press Esc to close a menu or pause while exploring.'}</li>
+        <li><strong>Start with ${money(rules.startCash)} in cash.</strong> Visit the Business District to manage a business, the Bank to save or open a CD, and the Stock Exchange to trade.</li>
         <li><strong>Explore beyond Downtown.</strong> Follow the main road east from the Newsroom to Market Hall. Choose produce for your stand or check delivery jobs there. Continue east to the Farmers Market and Makers Market. The library and Pond Park are south of the main road.</li>
         <li><strong>Earn delivery money.</strong> Take one order per month. Pickup costs packing supplies and one action. Follow the parcel marker to the customer and collect your payment before month end. Drop-off is free.</li>
-        <li><strong>Use up to ${rules.actions} actions each month.</strong> Banking, buying or selling assets, and upgrading businesses each cost one action. Visiting, talking, and choosing produce are free.</li>
-        <li><strong>Build your portfolio.</strong> Own up to ${rules.businessLimit} businesses and upgrade each once. Shops start earning the month after purchase. Each market posts its current and upcoming featured shop. Eligible featured shops earn ${rules.marketBonusPercent}% extra base profit. At the Stock Exchange, invest $100 or more in stocks or funds with real ticker symbols and simulated prices.</li>
+        <li><strong>Use up to ${rules.actions} actions each month.</strong> Deposits, withdrawals, opening CDs, asset trades, business upgrades, and taking a payday advance each use one action. Talking and choosing produce are free. Unused actions expire at month end.</li>
+        <li><strong>Build your portfolio.</strong> Own up to ${rules.businessLimit} businesses. A shop starts earning the month after purchase, and a one-time ${money(rules.upgradeCost)} upgrade adds ${money(rules.upgradeProfit)} to its usual monthly profit. Eligible shops featured at the Farmers or Makers Market earn ${rules.marketBonusPercent}% extra base profit. At the Stock Exchange, invest ${money(rules.minimumInvestment)} or more in stocks or funds.</li>
         <li><strong>Read the market trend.</strong> Bull markets tend to rise and bear markets tend to fall. There’s a small chance the trend reverses each trading day. Compare the current price with your average buy-in per share.</li>
         <li><strong>Compare P/E ratios.</strong> Price-to-earnings compares a share’s price with its annual earnings per share. The exchange uses fixed reference ratios for the game, with higher values for riskier stocks.</li>
-        <li><strong>You have ${timePerMonth} per month.</strong> The clock and prices pause during conversations, guides, and surprise bills. In town, prices update every five seconds. Each month has ${rules.daysPerMonth} trading days. The market closes each day after ${rules.monthSeconds / rules.daysPerMonth} seconds of active play. Time running out or choosing End month at the Town Center takes you to payday.</li>
-        <li><strong>Leave room for a surprise bill.</strong> One unexpected expense is charged to cash each month. You also earn ${money(rules.income)}, pay ${money(rules.expenses)} in living expenses, and get a random economic event.</li>
-        <li><strong>Track what you borrow.</strong> The HUD shows what you owe on a payday loan. Repay the current balance at the Payday Counter. If you advance to month end with a loan, your paycheck covers the full payoff.</li>
-        <li><strong>Watch your liquid balance.</strong> It adds your cash, investments, and withdrawable savings. Businesses and locked CDs count toward net worth. The run ends if liquid balance is below $0 at the end of two months in a row or net worth is $0 or less after any month.</li>
-        <li><strong>Finish ${rules.months} months.</strong> Your score is how much net worth you gained or lost compared with the starting $5,000.</li>
+        <li><strong>You have up to ${timePerMonth} per month.</strong> Conversations, menus, and surprise bill notices pause the timer, prices, and payday interest. Quotes update every ${rules.marketTickMs / 1000} active seconds. Each month has ${rules.daysPerMonth} trading days. Let the timer run out or choose End month at the Town Center to see the report.</li>
+        <li><strong>Leave room for a surprise bill.</strong> Each month charges ${money(Math.min(...billCosts))} to ${money(Math.max(...billCosts))} in unexpected expenses. You earn ${money(rules.income)}, pay ${money(rules.expenses)} in living expenses, and get one random economic event.</li>
+        <li><strong>Track what you borrow.</strong> The Payday Counter lends ${advances}. Interest compounds at ${payday.monthlyInterestPercent}% over a full game month. The top of the screen shows the current balance. You can repay early at the counter without using an action. Any unpaid balance comes out of your month-end paycheck.</li>
+        <li><strong>Watch cash and liquid balance.</strong> Cash shows money on hand. Liquid balance adds your investments and withdrawable savings. The run ends if liquid balance is below $0 at the end of two months in a row or net worth is $0 or less at month end.</li>
+        <li><strong>Finish ${rules.months} months.</strong> Net worth includes cash, investments, bank balances, and business value, minus debt. Your score is your final net worth minus the starting ${money(rules.startCash)}.</li>
       </ol>`,
     });
   }

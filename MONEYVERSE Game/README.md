@@ -1,48 +1,168 @@
-# MONEYVERSE
+# MONEYVERSE game rules
 
-Open `index.html` in a web browser to play. The game runs locally with no installation, account, or backend. For a browser preview with a stable origin for autosaves, run this from the game folder and visit [the local game](http://127.0.0.1:5174/).
+## Game overview
+
+MONEYVERSE is a 2D financial simulation and strategy game. Explore a town, talk to its people, and decide how to run a business, save, invest, or borrow. Build the highest net worth you can over 12 in-game months. Compare your results with other YEAH club players and try a different strategy on your next run.
+
+[Play MONEYVERSE](https://yeahub.org/moneyverse/index.html) · [Read the website game guide](https://yeahub.org/how-to-play)
+
+## Starting the game
+
+Start with **$5,000 in cash** and no businesses, savings, investments, or debt. Each month gives you **five financial actions** and up to **five minutes of active play**. You receive **$500 in regular income** and pay **$400 in living expenses** at month end.
+
+Using the full timer in all 12 months gives you 60 minutes of active play. Visit the Town Center to close a month early and play a shorter run. Conversations, menus, and surprise bill notices pause the clock, market prices, and payday interest.
+
+## Movement and interaction
+
+| Input | What it does |
+| --- | --- |
+| W A S D or arrow keys | Walk around town |
+| E | Interact near a person, building entrance, or sign |
+| Esc | Close a menu or pause in town |
+| On-screen arrows, Interact, and Pause | Play on a touchscreen |
+
+Follow the prompts by the town map. Walking, talking, and reading menus are free.
+
+## Town locations
+
+| Location | What you can do there |
+| --- | --- |
+| Town Center | Preview monthly income and bills, then end the month |
+| Business District | Purchase, upgrade, or sell a business |
+| Bank | Deposit or withdraw savings, open a certificate of deposit, and review your balance sheet and reports |
+| Stock Exchange | Trade investments and review quotes, buy-in prices, and charts |
+| Payday Counter | Borrow or repay a payday advance |
+| Newsroom | Read past economic headlines and their effects on your finances |
+| Market Hall | Run the Fresh Produce Stand and compare the two delivery jobs |
+| Farmers Market and Makers Market | Buy local businesses, check featured shops, and pick up a delivery |
+| Community Library | Try short budgeting challenges |
+| Pond Park | Explore the pool area and look for hidden discoveries |
+
+Walk east along the main road from the Newsroom to Market Hall and Market Square. The library and Pond Park are south of the main road. The coffee stand near the library sells a **$10 coffee** that doubles walking speed for **30 active seconds** or until the month ends. The first time you enter the pool in a run, a dropped phone costs **$75** to repair. The town has six discoveries to find.
+
+## Financial actions
+
+Buying, upgrading, and selling businesses each use one action. Buying or selling an investment, depositing or withdrawing savings, opening a CD, taking a payday advance, and picking up a delivery each use one action too.
+
+Changing what the produce stand sells, buying coffee, delivering an order, and repaying a payday advance early use no action. Purchases still require enough cash. Unused actions expire at month end, and you start the next month with five.
+
+## Businesses
+
+You can own up to **three businesses** at a time. A business starts earning at the end of the month after you buy it. Each business can be upgraded once for **$1,000**, adding **$150** to its monthly profit before events. Selling returns the original purchase price.
+
+| Business | Location | Purchase price | Base monthly profit |
+| --- | --- | ---: | ---: |
+| Café | Business District | $2,000 | $250 |
+| Online Store | Business District | $3,000 | $400 |
+| Tutoring Center | Business District | $1,100 | $125 |
+| Laundromat | Business District | $1,750 | $200 |
+| Electronics Repair Shop | Business District | $2,400 | $275 |
+| Fresh Produce Stand | Market Hall | $1,200 | Varies by product and demand |
+| Plant Nursery | Farmers Market | $850 | $90 |
+| Corner Bakery | Farmers Market | $1,650 | $210 |
+| Bike Workshop | Makers Market | $1,400 | $175 |
+| Print Studio | Makers Market | $2,400 | $310 |
+
+The Tutoring Center earns an extra $65 in months 3, 6, 9, and 12. The Farmers and Makers Markets each post one featured shop per month. An eligible featured shop earns an extra 25% of its base profit before economic events.
+
+At the Fresh Produce Stand, choose apple bags, strawberry baskets, or herb bunches. Orders show how many customers will buy, the price they pay, and what you pay the grower. For example, 50 apple bags bring in $250 in sales and cost $100 wholesale, leaving $150 before upgrades and events. When the stand earns, your monthly receipt shows sales, costs, and profit.
+
+### Market deliveries
+
+You can pick up one delivery per month from the Farmers or Makers Market. Pickup costs one action and the posted packing expense. Follow the parcel marker to the customer and drop it off before month end to collect the payment. You can deliver even after using all your actions. If the month ends early or the timer runs out before drop-off, you lose the payment and still pay the packing cost.
+
+## Investments
+
+Buy an investment with **$100 or more** in available cash. The Stock Exchange uses real ticker symbols and simulated prices. Your purchase confirmation shows the price per share. The exchange shows your average buy-in per share across your holding. Selling turns the full holding into cash at its current value.
+
+| Ticker | Company or fund | Simulated risk | Reference P/E |
+| --- | --- | --- | ---: |
+| VTI | Vanguard Morningstar Total Stock Market ETF | Lower | 18× |
+| BND | Vanguard Total Bond Market ETF | Lower | — |
+| AAPL | Apple | Medium | 24× |
+| NVDA | NVIDIA | High | 34× |
+| AMD | Advanced Micro Devices | High | 40× |
+| TSLA | Tesla | Very high | 55× |
+| MRNA | Moderna | Very high | 65× |
+
+Price-to-earnings, or P/E, compares the price of a share with its annual earnings per share. The game uses fixed reference ratios, with higher values for riskier equities.
+
+Quotes and holding values update every **five active seconds**. Each month includes **30 trading days** of 10 active seconds. A new run starts in a bull market. At a new trading day's opening, a bull market has a 0.6% chance of turning bearish, and a bear market has a 1.2% chance of turning bullish. Prices tend to rise in a bull market and fall in a bear market. Individual stocks can move in either direction.
+
+The charts include three years of simulated monthly closes, each completed month’s closing price, and daily closes for the selected month. The current month view also shows five-second quotes. Ending the month early simulates the remaining trading days. The month-end report records 30 daily closes for each investment.
+
+## Saving and borrowing
+
+At the Bank, regular savings earn **3% annual interest**, credited monthly at 0.25% of the balance. You can deposit $1 or more and withdraw available savings when you have an action. A **3-month CD** earns 6% annual interest and a **6-month CD** earns 8%. Both have a $100 minimum. A CD locks the cash through its maturity month, then returns the principal and simple interest automatically.
+
+At the Payday Counter, borrow **$100, $200, or $300**, one advance at a time. Interest compounds at **10% over a full five-minute game month**, based on how long you hold the loan. For example, borrowing $100 for the full month costs $110 at payday. Repay the balance early at the counter with enough cash to reduce your interest. Any unpaid balance comes out of that month’s paycheck automatically.
+
+The top of the screen shows the current amount owed, and the town sidebar shows the amount due at month end. **End month** advances the loan to payday and shows the exact deduction before you confirm. The monthly report records the repayment.
+
+## Surprise bills and economic events
+
+A personal bill of **$45 to $200** arrives one to three active minutes into each month. If you close the month before it arrives, the bill appears in the report. Each month also has one random economic event. Events that affect a business apply when it is already eligible to earn profit.
+
+| Event | Effect at month end |
+| --- | --- |
+| Economic Boom | Eligible businesses earn 50% more |
+| Recession | Most eligible businesses earn 50% less. The Laundromat earns 80% and the Electronics Repair Shop earns 120% of usual profit |
+| Unexpected Expense | Cash falls by $400 |
+| Surprise Bonus | Cash rises by $300 |
+| Viral Business | One eligible business earns $500 extra |
+| New Competitor | One eligible business loses up to $150 in profit |
+| NVIDIA Lowers Its Forecast | NVDA’s closing quote falls by 2.25% |
+| NVIDIA Raises Its Forecast | NVDA’s closing quote rises by 2% |
+| Equipment Repair | Cash falls by $250 |
+| Special Opportunity | Cash rises by $200 |
+
+## Monthly cycle
+
+Explore the town, check your cash, and decide how to use your actions. When the timer runs out or you confirm **End month** at the Town Center, the game settles remaining bills, income, expenses, business profits, the economic event, any loan payoff, and any bank interest or CD maturity. Read the report, then continue to the next month.
+
+A bill can bring cash below zero. Selling an asset or withdrawing savings can restore cash if you have an action available. The **Cash** tile shows cash on hand. **Liquid balance** adds cash, the current value of investments, and withdrawable savings. Business values and locked CDs count toward net worth.
+
+## Results and achievements
+
+Your **net worth** is cash plus investments, savings, locked CDs, and business value, minus outstanding debt. Your **score** is final net worth minus the starting $5,000.
+
+The game ends after 12 months. A month-end net worth of $0 or below ends the run early. Two consecutive month-end reports with negative liquid balance also end the run. The first negative liquid-balance report gives you a warning and one month to recover.
+
+| Achievement | Earn it in a successful regular run by |
+| --- | --- |
+| Wealth Builder | Gaining at least $3,500 in net worth |
+| Business Tycoon | Earning at least $2,000 in total business profit |
+| Investment Genius | Gaining at least $500 from investments |
+| Market Courier | Completing at least three deliveries |
+| Comeback Champion | Recovering by the final month from a monthly net worth drop of at least $350 |
+| Risk Manager | Finishing with positive net worth and zero debt |
+
+## Strategies and learning goals
+
+Try building a business, investing, delivering orders, or splitting your cash between several options. Bills and economic events can change the outcome of the same strategy across runs. Compare reports to see which choices left you cash for surprises and which earned the most over the year.
+
+The game gives students practice budgeting, managing cash flow, comparing risks, borrowing with interest, and weighing trade-offs. Businesses, prices, and transactions are part of a classroom simulation.
+
+## Future ideas
+
+Possible additions include multiplayer club competitions, more businesses and missions, a larger town, character customization, leaderboards, and more detailed economic systems.
+
+## Playing and saving locally
+
+Open `index.html` in a web browser. For a stable browser address for autosaves, run the following from the game folder and visit [the local game](http://127.0.0.1:5174/).
 
 ```sh
 python3 -m http.server 5174 --bind 127.0.0.1
 ```
 
-Use **WASD** or the arrow keys to walk. When you approach an NPC, a building entrance, or the Town Center sign, press **E** to interact. Press **Esc** to close a conversation or pause in town. The direction, Interact, and Pause buttons work on touchscreens.
+The game autosaves your position, finances, timer, and reports. Use the same browser and address to continue. **Save and return to title** pauses the clock. An active timer keeps running across reloads, and a passed deadline settles when you reopen the game. A saved manual pause stays paused. Reloading during a conversation resumes from the frozen time.
 
-Talk to the Business Owner to buy, upgrade, or sell businesses. The Banker offers savings, certificates of deposit (CDs), and your balance sheet and past reports. The Investment Advisor handles trades and shows price charts for five stocks (AAPL, NVDA, AMD, TSLA, and MRNA), a stock ETF (VTI), and a bond ETF (BND). Return to the Town Center sign to end the month early, or wait for the timer to close it.
+Older saves retain their finances and reports. Older bank loans and fixed-fee advances keep their original terms. Earlier Stable Fund, Growth Stock, and Town Bond positions carry forward as VTI, NVDA, and BND. Older completed runs show their original results.
 
-Follow the main road east from the Payday Counter to the Newsroom, then to Market Hall. Review past headlines at the Newsroom and run the Fresh Produce Stand at the hall. Follow the paths south to try the Community Library’s budgeting challenges and explore Pond Park. There are six secrets to discover around town.
+## Developer testing
 
-Keep going east past Market Hall to reach Market Square. The green-striped Farmers Market offers a Plant Nursery ($850) and Corner Bakery ($1,650). The red-striped Makers Market offers a Bike Workshop ($1,400) and Print Studio ($2,400). Each market posts its current and upcoming featured shop. An eligible featured shop earns an extra 25% of its base monthly profit before townwide economic events.
+Sign in on the YEAH website with the verified developer account and open MONEYVERSE. Select **Developer tools** on the title screen or under **Pause**. Start a test scenario or copy your regular save into the separate test slot. **Return to regular game** opens your regular save.
 
-Market Hall lists both delivery offers. Take one job per game month from the market that posted it. Pickup costs one action and the posted packing expense. Bring the parcel to the named customer before month end to receive the agreed payment, even if you have no actions left. Ending the month with an undelivered order forfeits the payment. The monthly report records your net delivery earnings. Complete three orders in a successful run to earn Market Courier.
+Use the controls to advance time, select events, trigger bills, adjust cash and actions, or travel to a location. Save a checkpoint and restore it to repeat the same steps. Download a snapshot to include the test state in a bug report.
 
-The game saves your character’s position, timer, surprise bill, confirmed trades, and monthly updates. Conversations, menus, and surprise bill notices freeze the timer, market quotes, and payday interest. Dismissing a notice or closing a menu returns you to play. Choose **Pause** for a break. Returning to the title saves the run with its clock paused until you resume. Reloading during a conversation resumes from the frozen time. Reloading a saved manual pause keeps it paused. An active timer keeps running across reloads. If the deadline passes, that month settles when the game opens and the next timer starts when you continue from the report. Earlier in-progress saves keep their finances and can continue to month 12. A run ended by the earlier cash-only check can resume if its saved liquid balances pass the current check. Completed six-month saves still show their original results. Use the same browser and URL to resume. If the browser blocks saving for local files, use the local server above.
-
-## Rules used in this version
-
-- Start with $5,000. Play 12 months with five actions and five minutes each month. Each month contains 30 trading days of 10 active seconds each. Monthly income is $500 and living expenses are $400.
-- One personal bill of $45 to $200 arrives between one and three minutes into each month. It is charged to cash, which can go below zero. If you end a month before it arrives, the bill appears in the month’s report. Previous bills keep their original amounts in saved reports.
-- A coffee costs $10 and doubles walking speed for 30 seconds or until the month ends. It uses no monthly action. Pausing or opening a conversation freezes the boost timer.
-- The first time you step into the pool in Pond Park, you drop your phone and pay $75 for a repair. Later visits in the same game are free.
-- The Business District sells the Café ($2,000), Online Store ($3,000), Tutoring Center ($1,100), Laundromat ($1,750), and Electronics Repair Shop ($2,400). The Tutoring Center adds $65 to its $125 base profit in months 3, 6, 9, and 12. In a recession the Laundromat earns 80% and the Electronics Repair Shop earns 120% of their usual monthly profit. Market Hall sells the Fresh Produce Stand for $1,200, and Market Square offers four more businesses.
-- You can own up to three businesses at once. Each begins paying profit at the end of the month after purchase. Upgrades apply to the next eligible payout. Selling returns the original purchase price.
-- At the Fresh Produce Stand, pick apple bags, strawberry baskets, or herb bunches to fill the posted orders. Each product shows its retail price, wholesale cost, and number of orders. Apples bring in $150 a month before upgrades and events. Demand for strawberries and herbs varies by month. You can change your product freely until the month ends. The monthly receipt shows what sold and how much of the business payout came from the stand.
-- Invest $100 or more per purchase. The confirmation shows the per-share price, and the Stock Exchange shows your average buy-in per share across the shares you still own. Selling closes the entire holding. Earlier saves keep their investments, and an average buy-in is shown once the entire holding has recorded purchase prices. Earlier Stable Fund, Growth Stock, and Town Bond positions carry forward as VTI, NVDA, and BND.
-- P/E compares the price of a share with its annual earnings per share. MONEYVERSE shows fixed reference P/E ratios for stocks and the stock fund, with higher multiples for greater simulated risk.
-- Prices and holding values update every five seconds of active play. A new game opens in a bull market. At the first quote of each subsequent trading day, there is a 0.6% chance of switching from bull to bear, or a 1.2% chance of switching from bear to bull. The trend and price sequence carry across month boundaries and saves. Stocks share a market move as well as their own movements. Bull markets drift upward and bear markets drift downward with larger swings. BND moves less with stocks, and TSLA and MRNA have the widest swings. Simulated changes to NVIDIA’s sales forecast can affect NVDA’s closing price.
-- The Stock Exchange opens with three years of simulated monthly closes leading into the game’s opening quote. Each completed game month adds its closing price to the chart. Daily closes shows each trading day’s final price for the selected month, and This month shows five-second moves during play. Ending a month early simulates the remaining days. Month reports list all 30 daily closes for each investment with recorded market prices. Daily history labels reconstructed closes in older saves.
-- Savings earn 3% annual interest, credited at month end at 0.25% of the savings balance. A 3-month CD earns 6% annual interest and a 6-month CD earns 8%. CDs have a $100 minimum and are locked from the purchase month through the end of the maturity month. At maturity, you receive the principal and simple interest in cash. Opening a CD, depositing, or withdrawing costs one action. CD maturities and interest payments are automatic.
-- Take a $100, $200, or $300 payday advance at the Payday Counter between the Stock Exchange and the Newsroom. Taking an advance costs one action. Interest compounds at 10% over a full five-minute game month. Interest depends on the time you hold the advance. Pausing stops interest. The HUD shows the principal plus accrued interest, and the town sidebar shows the amount due if the timer runs out. Repay the loan in full at the Payday Counter without using a monthly action. Any unpaid balance comes out of that month’s paycheck automatically. Choosing **End month** advances the market and the loan to payday. The confirmation shows the exact deduction before you advance. The month report shows how the loan was paid. The 10% rate applies to current payday loans that accrue interest. Earlier bank loans and fixed-fee advances have their original terms.
-- One of the ten economic events is drawn each month. Profit events apply to businesses that are eligible to earn that month.
-- Liquid balance is cash plus the current value of your investments and withdrawable savings. Businesses and CDs still locked at month-end count toward net worth. A CD adds to liquid balance when it pays out as cash. A liquid balance below $0 in two consecutive month-end reports ends the run. One negative month gives you a warning and a chance to recover. A month ending with net worth of $0 or less also ends the run. Both checks happen after bills, income, investment returns, and any CD payouts settle.
-- The score is your current net worth minus the starting $5,000. Net worth itself is cash plus asset values and bank balances minus debt. Wealth Builder requires a gain of $3,500, Business Tycoon requires $2,000 in total business profit, and Investment Genius requires $500 in total investment gains. Comeback Champion requires recovering from a monthly net worth drop of at least $350 by the end of the game. Risk Manager requires positive final net worth and zero debt.
-
-`engine.js` contains the financial rules, `town.js` draws the town and handles movement, and `game.js` connects both to the interface. All game amounts are fictional.
-
-## Reproduce a bug
-
-In the published game, enter the current code from the Pause menu or open **Developer tools** from the title or results screen. Choose **Copy regular save** to start testing from the same position, or load a fresh test. Developer mode autosaves into a separate slot. **Return to regular game** restores access to the original run.
-
-Use **Time and events** to step five seconds or one trading day, run to the deadline, select a month-end event, or bring up a selected surprise bill. **Cash, actions, and travel** lets you test a precise balance and action count or go straight to a location. **Scenarios** puts common bugs within a few steps, including liquid shortfalls, payday advances, investment repricing, deliveries, and the pool phone repair.
-
-Save a checkpoint, perform the steps that cause the bug, and restore it to try again from that state. Choose the month-end event in advance when the bug depends on it. Download a snapshot to attach the current game state to a bug report.
+`engine.js` handles financial rules, `town.js` draws the town and handles movement, and `game.js` connects them to the interface.
