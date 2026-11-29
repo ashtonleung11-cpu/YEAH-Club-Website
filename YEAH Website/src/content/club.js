@@ -5,7 +5,7 @@ export const club = {
   school: 'Miller Middle School',
   description: 'We’re a student-founded, student-run club at Miller Middle School. We explore how economics shows up in everyday life, from the prices we pay to the ways AI could change how we work.',
   tagline: 'Student led economics for everyone',
-  slogan: { lead: 'Learn Together.', emphasis: 'Build Your Future' },
+  slogan: { lead: 'Learn Together', emphasis: 'Build Your Future' },
 };
 
 export const topics = [

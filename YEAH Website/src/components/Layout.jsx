@@ -90,7 +90,7 @@ export default function Layout() {
       <Outlet context={{ schedule }} />
     </main>
     <footer className="site-footer">
-      <div className="container footer-main"><div><Brand showMark={false} /><p>{club.slogan.lead} {club.slogan.emphasis}</p></div><nav aria-label="Footer navigation">{navigation.map(([to, text]) => <Link key={to} to={to}>{text}</Link>)}</nav></div>
+      <div className="container footer-main"><div><Brand showMark={false} /><p>{club.slogan.lead}. {club.slogan.emphasis}</p></div><nav aria-label="Footer navigation">{navigation.map(([to, text]) => <Link key={to} to={to}>{text}</Link>)}</nav></div>
       <div className="container footer-bottom"><span>© {new Date().getFullYear()} {club.name}</span><span>{club.school}</span></div>
     </footer>
     <BackToTop />
