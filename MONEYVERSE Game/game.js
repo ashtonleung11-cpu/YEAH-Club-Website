@@ -725,7 +725,8 @@
         ${ranked ? `<div class="score-submission">
           ${Number.isSafeInteger(best)
             ? `<p role="status">Score verified. Your leaderboard best is <strong>${money(best)}</strong>.</p>`
-            : '<button type="button" class="button primary" data-action="submit-score">Submit score</button>'}
+            : `<p id="score-status" class="small-note" role="status">Submitting shares your YEAH account name and final net worth.</p>
+              <button type="button" class="button primary" data-action="submit-score">Submit score</button>`}
           <a class="button subtle game-link" href="${boardUrl}" target="_blank" rel="noopener">View leaderboard</a>
         </div>` : state.phase === 'finished' && !Moneyverse.isTestRun(state)
           ? '<p class="small-note score-submission">Sign in before starting a new run to submit a leaderboard score.</p>' : ''}
@@ -1350,33 +1351,10 @@
     });
   }
 
-  function showScoreSubmission() {
-    const run = state.phase === 'finished' && MoneyverseRanked.runOf(state);
-    if (!run || Number.isSafeInteger(run.bestNetWorth)) return;
-    openDialog({
-      title: 'Submit score',
-      body: `<form id="leaderboard-submission" class="money-form">
-        <p>Choose the name that will appear beside your final net worth.</p>
-        <label for="leaderboard-name">Public display name</label>
-        <div class="invest-fields">
-          <div class="amount-field"><input id="leaderboard-name" name="name" type="text" maxlength="32" autocomplete="off" required></div>
-          <button class="button primary" type="submit">Post score</button>
-        </div>
-        <p class="form-error" role="status"></p>
-      </form>`,
-      label: 'Back to results',
-    });
-    dialog.querySelector('#leaderboard-name')?.focus();
-  }
-
-  async function submitScore(event) {
-    const form = event.target;
-    if (form.id !== 'leaderboard-submission') return;
-    event.preventDefault();
+  async function submitScore(button) {
     const run = state?.phase === 'finished' && MoneyverseRanked.runOf(state);
-    const button = form.querySelector('button[type="submit"]');
-    if (!run || button.disabled) return;
-    const status = form.querySelector('[role="status"]');
+    if (!run || Number.isSafeInteger(run.bestNetWorth) || button.disabled) return;
+    const status = document.getElementById('score-status');
     button.disabled = true;
     status.textContent = 'Verifying your run…';
     try {
@@ -1385,16 +1363,15 @@
         token: run.token,
         events: run.events,
         netWorth: Moneyverse.results(state).netWorth,
-        name: form.elements.name.value,
       }, 10000);
       const result = await response.json();
       if (!response.ok) {
         const errors = {
           LOGIN_REQUIRED: 'Sign in to YEAH with the account you started this run with.',
           RUN_ACCOUNT_REQUIRED: 'Switch to the YEAH account you started this run with.',
-          INVALID_NAME: 'Enter a public display name of up to 32 characters.',
           INVALID_RUN: 'The server could not verify this run. Start a fresh game to try again.',
           RUN_ALREADY_SUBMITTED: 'This run already has a score on the leaderboard.',
+          RUN_REMOVED: 'A developer cleared your leaderboard scores. Start a fresh game to post again.',
         };
         status.textContent = errors[result.code] ?? 'The leaderboard is unavailable. Try again shortly.';
         return;
@@ -1402,7 +1379,6 @@
       if (!Number.isSafeInteger(result.bestNetWorth)) throw new Error('Invalid leaderboard reply.');
       if (MoneyverseRanked.runOf(state)?.token !== run.token) return;
       commit({ ...state, rankedRun: { ...run, bestNetWorth: result.bestNetWorth } });
-      if (form.isConnected) dialog.close();
       render({ focus: true });
     } catch {
       status.textContent = 'The leaderboard is unavailable. Try again shortly.';
@@ -1475,7 +1451,7 @@
         startGame();
         break;
       case 'submit-score':
-        showScoreSubmission();
+        submitScore(button);
         break;
       case 'restart':
         restart();
@@ -1547,7 +1523,6 @@
   });
   dialog.addEventListener('close', resumeAfterInteraction);
   dialog.addEventListener('submit', submitDeveloperTools);
-  dialog.addEventListener('submit', submitScore);
   dialog.addEventListener('change', event => {
     if (event.target.id !== 'test-scenario') return;
     const scenario = MoneyverseDeveloper.scenarios[event.target.value];

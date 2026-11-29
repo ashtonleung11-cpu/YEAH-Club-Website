@@ -427,5 +427,9 @@ section[tabindex="-1"]:focus { outline: none; }
 .leaderboard-table th:last-child { width: 36%; }
 .leaderboard-table tbody tr { border-top: 1px solid var(--line); }
 .leaderboard-table tbody th { font-weight: 650; }
+.leaderboard-remove { display: flex; margin-top: 5px; }
+.leaderboard-table .leaderboard-confirmation td { padding-block: 12px; text-align: left; background: var(--bg); }
+.leaderboard-confirmation-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.leaderboard-notice { margin-bottom: 10px; overflow-wrap: anywhere; }
 .leaderboard-entry, .play-links { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
 .leaderboard-entry { margin-top: 20px; }
