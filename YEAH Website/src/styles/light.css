@@ -172,8 +172,6 @@ section[tabindex="-1"]:focus { outline: none; }
 .credits-placeholder .badge { color: #7f663b; }
 .credits-placeholder p, .asset-credit, .credits-section > div > p:not(.eyebrow) { color: var(--muted); }
 .asset-credit a { color: var(--mint); }
-.competition-note { background: #fff1c6; border-color: #e6d296; border-radius: 14px; }
-.competition-note p:not(.eyebrow) { color: #796332; }
 .resource-question-grid article { background: var(--paper-blue); border-color: #ccd9ec; border-radius: 16px; }
 .resource-question-grid article:nth-child(2) { background: var(--paper-purple); border-color: #d9cdeb; }
 .resource-question-grid article:nth-child(3) { background: var(--paper-peach); border-color: #ead2b6; }

@@ -36,7 +36,7 @@ The primary navigation is **Home · About · Activities · Resources**. All four
 | `/signup` and `/login` | Create an account and log in after email verification |
 | `/account` | View account details and log out |
 | `/about` | Club purpose, macroeconomics and AI topics, everyone-welcome message |
-| `/activities` | Presentations, Kahoots, discussions, possible competitions, and the next meeting section |
+| `/activities` | Presentations, Kahoots, discussions, and the next meeting section |
 | `/resources` | Learning materials placeholder and optional MONEYVERSE resource |
 | `/play` | MONEYVERSE launch page and controls |
 | `/moneyverse/index.html` | Playable MONEYVERSE game |
@@ -55,7 +55,6 @@ Unknown routes display a helpful 404 page. Page changes update titles and descri
 - AI and emerging technology discussions explore possible effects on industries, employment, and financial opportunities.
 - Activities include student-led presentations, interactive activities, Kahoot competitions, discussions, and real-world examples.
 - YEAH is open to everyone, regardless of prior economics knowledge. Website accounts are optional. Club information, resources, and MONEYVERSE are publicly accessible.
-- Economics competition participation is described as a possibility, not a confirmed event.
 
 The developer can publish confirmed meeting details under **Activities → Next club meeting**. Add approved learning materials through Resources. The website does not resolve or amend the constitution's conflicting provisions.
 
