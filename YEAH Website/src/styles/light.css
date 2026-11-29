@@ -52,7 +52,7 @@ section[tabindex="-1"]:focus { outline: none; }
 .club-facts { background: #f6f7eb; border: 1px solid #dce2ca; padding: 25px 27px; border-radius: 20px; }
 .club-facts strong { font-size: 15px; }
 .world-facts p > span { color: #617259; }
-.club-facts p > span { font-size: 8px; letter-spacing: .5px; }
+.club-facts p > span { font-family: inherit; font-size: 12px; letter-spacing: 0; }
 .explore-link { color: #4e6554; }
 .feature-card { background: var(--paper-green); border-color: #cdddb9; border-radius: 18px; padding: 30px; }
 .feature-card.blue { background: var(--paper-blue); border-color: #cbd7ed; }
@@ -144,6 +144,9 @@ section[tabindex="-1"]:focus { outline: none; }
 .info-panel > p { color: var(--muted); font-size: 13px; }
 .controls-list strong { font-size: 13px; }
 .controls-list p > span { font-size: 11px; }
+.controls-panel .touch-controls { margin: 18px 0 0; }
+.guide-notice { margin-bottom: 16px; }
+.guide-notice > p { margin-bottom: 0; }
 .kbd, kbd { background: #f0f4e9; color: #34563b; border-color: #c5d0ba; }
 .development-note { background: #eef6e5; border-color: #d0dfc0; border-radius: 14px; }
 .development-note p > span { color: #5f7357; }
@@ -175,6 +178,7 @@ section[tabindex="-1"]:focus { outline: none; }
 .resource-question-grid article { background: var(--paper-blue); border-color: #ccd9ec; border-radius: 16px; }
 .resource-question-grid article:nth-child(2) { background: var(--paper-purple); border-color: #d9cdeb; }
 .resource-question-grid article:nth-child(3) { background: var(--paper-peach); border-color: #ead2b6; }
+.resource-question-grid .question-prompt { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
 .resource-materials { background: white; border-color: #d5dfcc; border-radius: 16px; }
 .resource-materials .author-placeholder { background: #f3f6eb; }
 .resource-project-link { color: #5f7754; }
@@ -211,7 +215,6 @@ section[tabindex="-1"]:focus { outline: none; }
   .main-nav { gap: 0; margin-right: 5px; }
   .main-nav a { padding: 10px 11px; font-size: 12px; }
   .club-facts strong { font-size: 13px; }
-  .club-facts p > span { font-size: 7px; }
 }
 @media (max-width: 800px) {
   .main-nav { gap: 0; }
@@ -221,7 +224,7 @@ section[tabindex="-1"]:focus { outline: none; }
   .club-facts { padding: 23px 18px; }
   .club-facts > div { gap: 10px; }
   .club-facts strong { font-size: 12px; }
-  .club-facts p > span { font-size: 6px; }
+  .club-facts p > span { font-size: 11px; }
   .feature-card { padding: 23px; }
   .feature-card h3 { font-size: 20px; }
   .feature-card p { font-size: 13px; }
@@ -252,7 +255,6 @@ section[tabindex="-1"]:focus { outline: none; }
   .club-hero .coming-note { font-size: 7px; letter-spacing: .4px; line-height: 1.8; }
   .club-facts { padding: 21px 16px; gap: 14px; border-radius: 16px; }
   .club-facts strong { font-size: 12px; }
-  .club-facts p > span { font-size: 6px; letter-spacing: .2px; }
   .feature-card { padding: 27px; }
   .feature-card h3 { font-size: 23px; }
   .feature-card p { font-size: 14px; }
@@ -287,7 +289,7 @@ section[tabindex="-1"]:focus { outline: none; }
 .open-welcome-panel p:not(.eyebrow) { color: #546b4d; font-size: 14px; max-width: 700px; margin-top: 18px; }
 .open-welcome-panel .text-link { margin-top: 23px; }
 .activity-page-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-.activity-page-grid h2 { font-size: 23px; line-height: 1.25; letter-spacing: -.6px; }
+.activity-page-grid h3 { font-size: 23px; line-height: 1.25; letter-spacing: -.6px; }
 .activity-conversation { display: grid; grid-template-columns: 1fr .9fr; align-items: center; gap: 65px; padding-block: 65px 35px; }
 .activity-conversation h2 { font-size: 35px; }
 .activity-conversation p:not(.eyebrow) { color: var(--muted); font-size: 14px; margin-top: 18px; }
@@ -312,6 +314,8 @@ section[tabindex="-1"]:focus { outline: none; }
 .meeting-copy { color: #384f43; font-size: 14px; overflow-wrap: anywhere; }
 .meeting-copy .meeting-when { font-weight: 650; }
 .meeting-copy .meeting-note { white-space: pre-wrap; }
+.meeting-field-label { display: block; font-size: 12px; font-weight: 650; color: var(--muted); }
+.meeting-current .meeting-copy p + p { margin-top: 8px; }
 .meeting-editor { margin-top: 20px; }
 .meeting-editor fieldset { display: grid; gap: 13px; margin: 0; border: 0; padding: 0; min-width: 0; }
 .meeting-editor label { display: grid; gap: 5px; min-width: 0; font-size: 14px; font-weight: 600; }
@@ -325,7 +329,7 @@ section[tabindex="-1"]:focus { outline: none; }
 .meeting-remove .meeting-actions { margin-top: 8px; }
 @media (max-width: 1000px) {
   .page-preview-card { padding: 25px; }
-  .page-preview-card h2, .activity-page-grid h2 { font-size: 21px; }
+  .page-preview-card h2, .activity-page-grid h3 { font-size: 21px; }
   .header-welcome { display: none; }
 }
 @media (max-width: 800px) {
@@ -343,7 +347,7 @@ section[tabindex="-1"]:focus { outline: none; }
   .open-welcome-panel h2 { font-size: 29px; }
   .activity-page-grid { grid-template-columns: 1fr; gap: 16px; }
   .activity-page-grid .feature-card { padding: 28px; }
-  .activity-page-grid h2 { font-size: 24px; }
+  .activity-page-grid h3 { font-size: 24px; }
   .activity-conversation { grid-template-columns: 1fr; gap: 27px; padding-block: 45px 15px; }
   .activity-conversation h2 { font-size: 31px; }
   .meeting-details-panel { padding: 25px; margin-bottom: 35px; }

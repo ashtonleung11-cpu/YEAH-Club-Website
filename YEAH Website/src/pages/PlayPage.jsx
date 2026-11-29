@@ -8,24 +8,25 @@ export default function PlayPage() {
   return <div className="container play-page">
     <div className="play-heading">
       <div>
-        <Eyebrow>OPTIONAL YEAH GAME RESOURCE</Eyebrow>
+        <Eyebrow>YEAH Game Resource</Eyebrow>
         <h1>MONEYVERSE</h1>
-        <p>A financial RPG and extra learning resource for the YEAH club.</p>
+        <p>You have $5,000 and a year in town. What will you do first?</p>
       </div>
+      <span className="status-badge">Playable now</span>
     </div>
     <GameContainer />
     <div className="play-info-grid">
       <section className="info-panel">
-        <div className="panel-heading"><Flag size={19} aria-hidden="true" /><h2>The mission</h2></div>
-        <p>Start with $5,000. Explore the town, build businesses, and trade simulated investments. You get five actions and up to five minutes of active play each month.</p>
-        <p>Play 12 in-game months. Close a month early at the Town Center or let its timer run out. Your score is the change in your net worth from the starting $5,000.</p>
+        <div className="panel-heading"><Flag size={19} aria-hidden="true" /><h2>Game mission</h2></div>
+        <p>Aim to build your wealth for 12 months in-game. Engage in business activities, saving, or trading of virtual investments.</p>
+        <p>You are given five financial moves each month and five minutes of game time. End the month early from the Town Center or play until the timer ends.</p>
         <div className="play-links"><TextLink to="/how-to-play">Read the game guide</TextLink><TextLink to="/leaderboard">Leaderboard</TextLink></div>
       </section>
       <section className="info-panel controls-panel">
-        <div className="panel-heading"><Keyboard size={20} aria-hidden="true" /><h2>Getting around</h2></div>
+        <div className="panel-heading"><Keyboard size={20} aria-hidden="true" /><h2>Keyboard controls</h2></div>
         <Controls />
       </section>
     </div>
-    <div className="development-note"><p>Learn how MONEYVERSE grew out of a student project.</p><Link to="/resources/moneyverse">About MONEYVERSE<ArrowRight size={17} aria-hidden="true" /></Link></div>
+    <div className="development-note"><p>Learn how a student project turned into a town you can explore.</p><Link to="/resources/moneyverse">About MONEYVERSE<ArrowRight size={17} aria-hidden="true" /></Link></div>
   </div>;
 }

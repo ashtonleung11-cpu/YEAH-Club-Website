@@ -15,9 +15,9 @@ const navigation = [['/', 'Home'], ['/about', 'About'], ['/activities', 'Activit
 const pages = {
   '/': { title: club.name, description: club.description },
   '/about': { title: 'About the Club', description: 'Meet YEAH: a student-led economics club open to everyone, with no prior economics knowledge needed.' },
-  '/activities': { title: 'Club Activities', description: 'Explore YEAH student-led presentations, interactive activities, Kahoot competitions, and discussions.' },
+  '/activities': { title: 'Activities', description: 'Explore YEAH student-led presentations, interactive activities, Kahoot competitions, and discussions.' },
   '/resources': { title: 'Club Resources', description: 'Explore YEAH learning topics, club presentations, and the MONEYVERSE financial RPG.' },
-  '/resources/slideshow': { title: 'Club Slide Show', description: 'Revisit YEAH student-led presentations in the club slide show.' },
+  '/resources/slideshow': { title: 'Club Slide Show', description: 'Find student presentations from YEAH meetings here. Use the slides to revisit a topic or start a discussion of your own.' },
   '/play': { title: 'Play MONEYVERSE', description: 'Play MONEYVERSE, a browser-based financial RPG and extra learning resource for YEAH.' },
   '/leaderboard': { title: 'MONEYVERSE Leaderboard', description: 'See the highest net worth gains achieved in MONEYVERSE.' },
   '/signup': { title: 'Sign up', description: 'Create a YEAH Club account.' },

@@ -6,11 +6,20 @@ import { meetingDateLabel, todayAtClub } from '../content/meeting';
 const dismissalKey = 'yeah-club-meeting-dismissed';
 const emptyMeeting = { date: '', time: '', location: '', note: '', announce: true };
 
-function MeetingDetails({ meeting }) {
+function MeetingDetails({ meeting, showLabels = false }) {
   return <div className="meeting-copy">
-    <p className="meeting-when"><time dateTime={meeting.date + 'T' + meeting.time}>{meetingDateLabel(meeting)}</time></p>
-    {meeting.location && <p className="meeting-location">{meeting.location}</p>}
-    {meeting.note && <p className="meeting-note">{meeting.note}</p>}
+    <p className="meeting-when">
+      {showLabels && <span className="meeting-field-label">Date and time</span>}
+      <time dateTime={meeting.date + 'T' + meeting.time}>{meetingDateLabel(meeting)}</time>
+    </p>
+    {meeting.location && <p className="meeting-location">
+      {showLabels && <span className="meeting-field-label">Location</span>}
+      {meeting.location}
+    </p>}
+    {meeting.note && <p className="meeting-note">
+      {showLabels && <span className="meeting-field-label">Discussion topic</span>}
+      {meeting.note}
+    </p>}
   </div>;
 }
 
@@ -31,7 +40,7 @@ export function MeetingAnnouncement({ schedule }) {
     <div className="container meeting-announcement-inner">
       <CalendarDays size={20} aria-hidden="true" />
       <div className="meeting-announcement-copy">
-        <strong>Next club meeting</strong>
+        <strong>Next Club Meeting</strong>
         <MeetingDetails meeting={upcoming} />
         <Link to="/activities#next-meeting">View meeting details</Link>
       </div>
@@ -82,8 +91,8 @@ export function NextMeeting() {
   }
 
   return <section className="meeting-details-panel" id="next-meeting" aria-labelledby="next-meeting-title" tabIndex={-1}>
-    <div className="material-heading"><Users size={26} aria-hidden="true" /><div><h2 id="next-meeting-title">Next club meeting</h2><p>Everyone is welcome. No prior economics knowledge is needed.</p></div></div>
-    {upcoming ? <div className="meeting-current"><MeetingDetails meeting={upcoming} /></div> : (
+    <div className="material-heading"><Users size={26} aria-hidden="true" /><div><h2 id="next-meeting-title">Next Club Meeting</h2><p>Everyone is welcome. No prior economics knowledge is needed.</p></div></div>
+    {upcoming ? <div className="meeting-current"><MeetingDetails meeting={upcoming} showLabels /></div> : (
       <div className="author-placeholder"><PenLine size={18} aria-hidden="true" /><div>
         <strong>{status === 'error' ? 'Meeting details are temporarily unavailable' : status === 'loading' ? 'Loading meeting details' : 'Meeting details are pending'}</strong>
         {status === 'ready' && <p>The meeting time and location will appear here once confirmed.</p>}
@@ -96,7 +105,7 @@ export function NextMeeting() {
           <label>Start time (Pacific time)<input name="time" type="time" defaultValue={editor.meeting.time} required /></label>
         </div>
         <label>Location<input name="location" type="text" maxLength={120} defaultValue={editor.meeting.location} /></label>
-        <label>Meeting note<textarea name="note" rows={3} maxLength={300} defaultValue={editor.meeting.note} /></label>
+        <label>Discussion topic<textarea name="note" rows={3} maxLength={300} defaultValue={editor.meeting.note} /></label>
         <label className="meeting-announce-option"><input name="announce" type="checkbox" defaultChecked={editor.meeting.announce} /> Show an announcement at the top of the website</label>
         {removing ? <div className="meeting-remove">
           <p>Remove this meeting from Activities and the announcement?</p>
