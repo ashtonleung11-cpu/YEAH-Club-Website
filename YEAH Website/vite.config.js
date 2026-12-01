@@ -79,4 +79,13 @@ function serveApi(env) {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), serveMoneyverse(), serveApi({ ...loadEnv(mode, process.cwd(), ''), ...process.env })],
+  build: {
+    rollupOptions: {
+      output: {
+        assetFileNames: ({ originalFileNames }) => originalFileNames.some(name => name.startsWith('src/assets/slides/'))
+          ? 'assets/slides/[name][extname]'
+          : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
 }));
