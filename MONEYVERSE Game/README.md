@@ -12,12 +12,19 @@ Start with **$5,000 in cash** and no businesses, savings, investments, or debt. 
 
 Using the full timer in all 12 months gives you 60 minutes of active play. Visit the Town Center to close a month early and play a shorter run. Conversations, menus, and surprise bill notices pause the clock, market prices, and payday interest.
 
+## Town Guide
+
+The first time you play, choose **Start tutorial** or **Skip tutorial**. Open **Guide** or talk to the Town Guide beside Town Center to review lessons, turn hints on or off, and look up money terms. The nine lesson cards replay without repeating trades. The yellow arrow follows your current mission, a delivery customer, or a destination you mark on the map.
+
+The monthly checklist is optional. Open a location’s menu for exploration goals. Purchases, deposits and deliveries count when confirmed. Checklists never change your money, actions or leaderboard score. Reports compare your net worth with the previous month and show a tip based on what happened.
+
 ## Movement and interaction
 
 | Input | What it does |
 | --- | --- |
 | W A S D or arrow keys | Walk around town |
 | E | Interact near a person, building entrance, or sign |
+| M | Open or close the town map |
 | Esc | Close a menu or pause in town |
 | On-screen arrows, Interact, and Pause | Play on a touchscreen |
 
@@ -27,6 +34,7 @@ Follow the prompts by the town map. Walking, talking, and reading menus are free
 
 | Location | What you can do there |
 | --- | --- |
+| Town Guide | Get personal tips, replay the tutorial and review missions |
 | Town Center | Preview monthly income and bills, then end the month |
 | Business District | Purchase, upgrade, or sell a business |
 | Bank | Deposit or withdraw savings, open a certificate of deposit, and review your balance sheet and reports |
@@ -169,4 +177,4 @@ Sign in on the YEAH website with the verified developer account and open MONEYVE
 
 Use the controls to advance time, select events, trigger bills, adjust cash and actions, or travel to a location. Save a checkpoint and restore it to repeat the same steps. Download a snapshot to include the test state in a bug report.
 
-`engine.js` handles financial rules, `town.js` draws the town and handles movement, and `game.js` connects them to the interface.
+`engine.js` handles financial rules, `town.js` draws the town and handles movement, `guide.js` prepares missions and feedback, and `game.js` connects them to the interface. Character lines live in `dialogue.js`. Empty guide lines leave the playable instructions in place.

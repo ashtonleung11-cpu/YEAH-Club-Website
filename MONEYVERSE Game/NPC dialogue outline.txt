@@ -1,0 +1,69 @@
+MONEYVERSE   |   Write the Town Guide
+
+Write one or two short sentences per scene. Aim for about 15–35 words.
+Give the guide a personality. What would a friendly local tell a newcomer?
+Try one observation about the situation, then a question or a reason to act.
+The game already shows buttons, directions, prices and rules. You can focus on the conversation.
+
+Write after each prompt. Leave any scene blank to keep just the game instructions.
+You can paste your numbered lines into chat. There is no need to edit code.
+
+1   Welcome to town
+Introduce the guide. What can the player do with $5,000 over the next 12 months?
+My line  ________________________________________________________________
+
+2   Bank
+Why might someone put money aside and still keep some cash handy?
+The $500 deposit is an example. Players can choose their own amount.
+My line  ________________________________________________________________
+
+3   Business District
+What makes a business worth buying? The Café costs $2,000 and starts earning next month.
+My line  ________________________________________________________________
+
+4   Stock Exchange
+What would you look for when comparing a fund with a single stock?
+Players can explore without buying. Avoid promising a profit.
+My line  ________________________________________________________________
+
+5   Market Hall
+What might be left after paying for packing supplies? The delivery board lists two jobs.
+My line  ________________________________________________________________
+
+6   Order pickup
+Remind the player to check the destination and deadline before taking a job.
+The same line can appear at the Farmers Market or Makers Market.
+My line  ________________________________________________________________
+
+7   Delivery
+The customer is waiting. What should the player do to get paid?
+They must confirm the delivery. Drop-off costs no action.
+My line  ________________________________________________________________
+
+8   Town Center
+What should the player check before closing the month?
+Think about unfinished jobs, income, bills and any loan due.
+My line  ________________________________________________________________
+
+9   First report
+Ask a question that works for a gain or a loss. What might the player change next month?
+My line  ________________________________________________________________
+
+
+OPTIONAL   |   Other people in town
+
+These characters already have dialogue. Send a greeting and a practical tip for
+anyone you want to rewrite. The following prompts are separate from the nine guide scenes.
+
+Banker                  What is the trade-off between savings and a locked CD?
+Business Owner          How do purchase price and monthly profit differ?
+Investment Advisor      Why do prices move, and how can players compare risks?
+Market Manager          How do customer orders and costs affect produce profits?
+Farmers Market Grower   Which shop is in demand, and why does timing matter?
+Makers Market Organizer How can players compare delivery jobs after costs?
+Librarian               What small budgeting puzzle could the player try?
+Editor                  How could the same headline affect two players differently?
+
+Character  ______________________________________________________________
+Greeting   ______________________________________________________________
+Tip        ______________________________________________________________

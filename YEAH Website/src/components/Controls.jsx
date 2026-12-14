@@ -10,10 +10,14 @@ export default function Controls() {
         <p><strong>Interact near a person, entrance, or sign.</strong></p>
       </div>
       <div>
+        <kbd className="key-single">M</kbd>
+        <p><strong>Open the map and choose a destination.</strong></p>
+      </div>
+      <div>
         <kbd className="key-single key-esc">Esc</kbd>
         <p><strong>Close a menu or pause.</strong></p>
       </div>
     </div>
-    <p className="touch-controls">On a touchscreen, use the on-screen arrows and the Interact and Pause buttons.</p>
+    <p className="touch-controls">Open Guide for the tutorial and monthly missions. On a touchscreen, use the arrows and tap Interact, Map or Pause.</p>
   </>;
 }

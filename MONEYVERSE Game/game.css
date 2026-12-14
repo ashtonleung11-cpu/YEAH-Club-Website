@@ -349,3 +349,114 @@ dialog::backdrop { background: #16291f9c; }
   .panel { min-height: auto; }
   .footer { padding-block: 17px; }
 }
+
+/* Town directions and first-month guide */
+.town-tools { display: flex; align-items: center; gap: 6px; }
+.town-tools .button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; min-height: 35px; font-size: .82rem; }
+.guide-portrait { width: 22px; height: 22px; border-radius: 5px; flex: none; }
+.town-viewport { position: relative; }
+.route-arrow { position: absolute; width: 34px; height: 34px; pointer-events: none; }
+.route-arrow svg { display: block; filter: drop-shadow(0 1px 1px #45330e33); }
+@media (prefers-reduced-motion: no-preference) {
+  .route-arrow svg { animation: point .85s ease-in-out infinite alternate; }
+}
+@keyframes point { to { transform: translateX(4px); } }
+#route-bar:not([hidden]) { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px; gap: 8px; font-size: .82rem; line-height: 1.35; background: #fff1be; color: #4b3a15; }
+#route-bar strong { margin-right: 10px; }
+#route-bar .text-button { flex: none; font-size: .78rem; color: #5d461c; text-decoration: underline; text-underline-offset: 3px; }
+.term-button { vertical-align: middle; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid currentColor; background: transparent; color: inherit; text-align: center; text-transform: none; font: bold 14px/1 Georgia, serif; }
+.term-button:hover, .term-button:focus-visible { color: var(--forest); background: var(--lime); }
+.metric-label .term-button { margin-left: 2px; border-color: #8aac98; }
+.missions { padding: 11px 0 13px; border-bottom: 1px solid var(--line); }
+.missions h3 { display: flex; justify-content: space-between; gap: 4px; font-size: .84rem; color: var(--forest); }
+.missions h3 span { font-size: .8rem; font-variant-numeric: tabular-nums; }
+.missions progress { display: block; width: 100%; height: 6px; margin-block: 9px; accent-color: var(--gain); background: #e1ead8; border: 0; border-radius: 5px; overflow: hidden; }
+.missions progress::-webkit-progress-bar { background-color: #e1ead8; }
+.missions progress::-webkit-progress-value { background-color: #4b8657; }
+.missions ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.missions li { display: flex; gap: 6px; font-size: .8rem; color: var(--muted); line-height: 1.45; }
+.missions li > span:first-child { width: 1.1em; font-weight: 800; text-align: center; flex: none; }
+.missions .current { font-weight: 750; color: var(--forest); }
+.missions .complete { color: var(--gain); }
+.guide-intro { display: flex; align-items: center; margin-bottom: 16px; gap: 14px; }
+.guide-intro .guide-portrait { width: 56px; height: 56px; border-radius: 12px; }
+.guide-intro strong { color: var(--forest); }
+.guide-welcome h3, .advisor h3 { margin: 12px 0 3px; }
+.guide-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 16px 0 8px; }
+.guide-options button { padding-inline: 6px; }
+#dialog .missions { margin-bottom: 8px; }
+#dialog .small-note { font-size: .8rem; }
+.definition + .definition { margin-top: 8px; }
+.definition summary { cursor: pointer; font-weight: 650; }
+.definition p { margin-top: 8px; }
+.report-tips, .service-lesson, .advisor { padding: 13px 15px; margin-bottom: 15px; border-radius: 12px; background: var(--mint); }
+.service-lesson { background: #fff5d4; }
+.service-lesson blockquote, .report-tips blockquote { margin-top: 7px; }
+.advisor h3 { margin-top: 0; }
+.report-tips h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; margin-bottom: 7px; }
+.report-tips p strong { color: var(--forest); margin-right: 4px; }
+.dialog-body :is(.report-tips, .advisor) p + p { margin-top: 6px; }
+.dialog-body :is(.service-lesson, .report-tips, .advisor) p { font-size: .85rem; }
+#dialog[data-kind="map"] { width: min(760px, calc(100% - 24px)); }
+.map-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--muted); font-size: .85rem; margin-bottom: 10px; }
+.map-caption strong { color: #184b83; }
+.map-caption strong::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: #1465ba; }
+.map-preview { position: relative; border-radius: 12px; }
+.map-preview canvas { display: block; width: 100%; height: auto; border-radius: inherit; }
+.map-pin, .map-player { position: absolute; transform: translate(-50%, -50%); }
+.map-pin, .map-list button > span { display: grid; place-items: center; flex: none; height: 26px; width: 26px; padding: 0; border: 2px solid #fffbee; background: var(--forest); color: white; border-radius: 50%; font-size: .77rem; font-weight: 750; }
+.map-player { width: 15px; height: 15px; border: 2px solid #fff; background: #1465ba; border-radius: 50%; box-shadow: 0 0 0 4px #1465ba42; pointer-events: none; }
+.map-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; }
+.map-list button { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; text-align: left; padding: 8px; background: var(--paper); color: var(--forest); font-size: .84rem; }
+.map-list small { display: block; font-size: .75rem; color: var(--muted); }
+.map-list button:is(:hover, .selected) { background: #fff6d7; border-color: #ceaf49; }
+.map-pin:is(:hover, .selected), .map-list .selected > span { background: #ffdd63; color: #483819; border-color: #483819; }
+@media (pointer: coarse) {
+  .town-tools kbd { display: none; }
+  .town-tools .button { min-height: 40px; }
+}
+@media (max-width: 950px) {
+  .town-heading { gap: 6px; }
+  .town-keys { order: 1; flex-basis: 100%; }
+  .metric-label { letter-spacing: .05em; font-size: .67rem; }
+}
+@media (max-width: 630px) {
+  .town-location { gap: 4px; }
+  .town-location h1 { display: none; }
+  .town-tools .button { padding-inline: 7px; font-size: .76rem; }
+  .town-tools .guide-portrait { width: 18px; height: 18px; }
+  #route-bar:not([hidden]) { padding-inline: 10px; font-size: .78rem; }
+  #route-bar strong { display: block; }
+  .map-list { grid-template-columns: 1fr; }
+  .map-pin { height: 24px; width: 24px; font-size: .7rem; border-width: 1px; }
+  .map-player { width: 11px; height: 11px; box-shadow: 0 0 0 2px #1465ba42; }
+  .map-pin[data-id="guide"] { margin: 17px 0 0 7px; }
+  .map-pin[data-id="coffee"] { margin: 14px 0 0 8px; }
+  .map-pin[data-id="library"] { margin: -4px 0 0 -5px; }
+  #dialog[data-kind="map"] .dialog-body, .dialog-actions { padding-inline: 12px; }
+  .dialog-actions { flex-wrap: wrap; }
+}
+@media (max-width: 390px) {
+  .metric-label { letter-spacing: .025em; font-size: .64rem; }
+  .town-tools { gap: 4px; }
+}
+
+.advisor-tip { margin-top: 12px; padding: 10px; border-radius: 10px; background: var(--mint); }
+.advisor-tip .text-button { padding: 0; display: inline-flex; gap: 6px; align-items: center; }
+.advisor-tip p { margin-top: 4px; }
+#game-activity .missions:has(+ .market-watch) { border-bottom: none; padding-bottom: 0; }
+@media (max-width: 630px) and (pointer: coarse) {
+  .metric { min-height: 67px; padding: 6px 9px; gap: 1px; }
+  .metric small { font-size: .68rem; }
+  .metrics .round-clock { font-size: .75rem; }
+  .town-heading, .town-controls { padding-block: 6px; gap: 4px; }
+  .town-stage canvas { height: clamp(220px, 31svh, 310px); }
+  .town-keys { display: none; }
+  .town-controls { min-height: 82px; }
+  #town-prompt { font-size: .78rem; }
+  .town-controls .button { padding-inline: 9px; }
+}
+@media (max-height: 680px) {
+  .metrics { position: static; }
+}
+.dialog-body .onward { padding: 12px; margin-bottom: 12px; border-radius: 10px; background: var(--mint); }

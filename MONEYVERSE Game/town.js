@@ -45,7 +45,11 @@ const MoneyverseTown = (() => {
     { id: 'duck-bond', secret: true, x: 1320, y: 547, color: '#597890', title: 'The Duck Bond', text: 'Someone issued a bond that pays in breadcrumbs. The ducks are asking for a better yield.' },
     { id: 'buried-budget', secret: true, x: 735, y: 656, color: '#9a6648', title: 'The Buried Budget', text: 'A time capsule holds a budget with three lines: snacks, more snacks, and emergency snacks.' },
   ];
-  const targets = [center, coffeeStand, paydayCounter, ...buildings.map(site => ({ id: site.id, name: site.person, x: site.doorX, y: site.npcY, doorY: site.doorY })), ...secrets];
+  const guide = { id: 'guide', name: 'Town Guide', x: 490, y: 436 };
+  const places = Object.fromEntries([center, guide, paydayCounter, coffeeStand,
+    ...buildings.map(site => ({ id: site.id, name: site.name, x: site.doorX, y: site.npcY, roof: site.y })),
+  ].map(place => [place.id, place]));
+  const targets = [guide, center, coffeeStand, paydayCounter, ...buildings.map(site => ({ id: site.id, name: site.person, x: site.doorX, y: site.npcY, doorY: site.doorY })), ...secrets];
   const testLocations = Object.fromEntries([
     { ...center, position: { x: center.x, y: center.y + 30 } },
     { ...paydayCounter, position: { x: paydayCounter.x, y: paydayCounter.y + 30 } },
@@ -54,6 +58,7 @@ const MoneyverseTown = (() => {
     { id: 'pool', name: 'Pool entrance', position: { x: pool.x + pool.w / 2, y: pool.y - 14 } },
   ].map(({ id, name, position }) => [id, { name, position }]));
   const solids = [
+    { x: guide.x - 11, y: guide.y - 11, w: 22, h: 16 },
     coffeeCounter,
     paydayBooth,
     ...buildings,
@@ -315,6 +320,15 @@ const MoneyverseTown = (() => {
         box('#f3e5bf', x - w / 2, y - 29, w, 17);
         label(text, x, y - 17, '#453922', 10);
       } })),
+      { y: guide.y, paint: () => {
+        const { x, y } = guide;
+        person(x, y, '#eeb643', '#ba8057');
+        box('#174a41', x - 8, y - 35, 16, 6);
+        box('#174a41', x - 9, y - 30, 20, 3);
+        box('#ffde69', x - 1, y - 34, 3, 3);
+        box(target?.id === 'guide' ? '#173b2e' : '#ffe585', x - 38, y - 54, 76, 16);
+        label(guide.name, x, y - 42, target?.id === 'guide' ? '#ffffff' : '#23352c', 10);
+      } },
       { y: center.y, paint: () => {
         box('#70583c', center.x - 18, center.y - 9, 5, 11);
         box('#70583c', center.x + 13, center.y - 9, 5, 11);
@@ -402,8 +416,18 @@ const MoneyverseTown = (() => {
     return terrain;
   }
 
+  function overview(canvas, position) {
+    canvas.width = width;
+    canvas.height = height;
+    const player = positionOrSpawn(position);
+    draw(canvas.getContext('2d'), createTerrain(), { x: 0, y: 0 }, player, 'down', 0);
+    return { ...player, district: districtAt(player) };
+  }
+
   function mount(stage, { position, deliveryTo, active, speedMultiplier, onInteract, onPosition, onEnterPool }) {
     const canvas = stage.querySelector('canvas');
+    const arrow = stage.querySelector('.route-arrow');
+    let destination;
     const prompt = stage.querySelector('#town-prompt');
     const district = stage.querySelector('#town-district');
     const interactButton = stage.querySelector('[data-action="interact"]');
@@ -429,7 +453,7 @@ const MoneyverseTown = (() => {
       target = next;
       interactButton.disabled = !target;
       const action = touch.matches ? 'Tap Interact' : 'Press E';
-      prompt.textContent = !target ? 'Walk up to a person, a door, or the Town Center sign.'
+      prompt.textContent = !target ? 'Walk up to a person, door or sign.'
         : target.secret ? `Something catches your eye. ${action} to inspect.` : `${action} · ${target.name}`;
     }
 
@@ -439,14 +463,49 @@ const MoneyverseTown = (() => {
       onPosition({ x: player.x, y: player.y });
     }
 
+    function positionArrow(view) {
+      if (!destination) return;
+      const { x, y, roof, id } = destination;
+      const inset = 22;
+      // Use the roof when it fits. On smaller screens point at the entrance instead.
+      const marker = roof !== undefined ? (roof - view.y > 46 ? roof - 24 : roof + 27) :
+        y - (id === 'town' ? 51 : id === 'payday' || id === 'coffee' ? 88 : 78);
+      let left = x - view.x;
+      let top = marker - view.y;
+      let angle = 90;
+      if (left < inset || left > viewWidth - inset || top < inset || top > viewHeight - inset) {
+        const dx = x - player.x;
+        const dy = y - player.y;
+        const px = player.x - view.x;
+        const py = player.y - view.y;
+        const scale = Math.min(
+          dx ? ((dx > 0 ? viewWidth - inset : inset) - px) / dx : Infinity,
+          dy ? ((dy > 0 ? viewHeight - inset : inset) - py) / dy : Infinity,
+        );
+        // A nearby person may be visible even when the space above them isn't.
+        if (scale >= 1) {
+          left = x - view.x;
+          top = Math.max(inset, y - view.y - 93);
+        } else {
+          left = px + dx * scale;
+          top = py + dy * scale;
+          angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        }
+      }
+      arrow.style.left = Math.max(inset, Math.min(viewWidth - inset, left)) / viewWidth * 100 + '%';
+      arrow.style.top = Math.max(inset, Math.min(viewHeight - inset, top)) / viewHeight * 100 + '%';
+      arrow.style.transform = 'translate(-50%, -50%) rotate(' + angle + 'deg)';
+    }
+
     function paint(now = 0) {
       updateTarget();
       const currentDistrict = districtAt(player);
       if (district.textContent !== currentDistrict) district.textContent = currentDistrict;
       const view = {
         x: Math.round(Math.max(0, Math.min(width - viewWidth, player.x - viewWidth / 2))),
-        y: Math.round(Math.max(0, Math.min(height - viewHeight, player.y - viewHeight / 2))),
+        y: Math.round(Math.max(0, Math.min(height - viewHeight, player.y - viewHeight / 2 - Math.max(0, (viewHeight - 340) * 0.6)))),
       };
+      positionArrow(view);
       draw(ctx, terrain, view, player, facing, held.size ? Math.floor(now / 110) % 2 ? 2 : -2 : 0, target, deliveryTo);
     }
 
@@ -557,6 +616,11 @@ const MoneyverseTown = (() => {
     return {
       pause,
       interact,
+      setDestination(site) {
+        destination = places[site];
+        arrow.hidden = !destination;
+        if (destination) paint();
+      },
       setDeliveryDestination(site) {
         if (site === deliveryTo) return;
         deliveryTo = site;
@@ -572,5 +636,5 @@ const MoneyverseTown = (() => {
     };
   }
 
-  return { spawn, secretCount: secrets.length + 1, testLocations, positionOrSpawn, move, nearby, mount };
+  return { spawn, width, height, places, overview, secretCount: secrets.length + 1, testLocations, positionOrSpawn, move, nearby, mount };
 })();

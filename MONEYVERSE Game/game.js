@@ -26,56 +26,8 @@
   const tone = value => value > 0 ? 'gain' : value < 0 ? 'loss' : '';
   const timePerMonth = `${rules.monthSeconds / 60} minutes`;
 
-  const conversations = {
-    business: {
-      title: 'Business Owner',
-      service: 'View businesses',
-      quote: 'The purchase price buys you an asset. Profit is the cash that asset earns after costs. The two show up differently in your finances.',
-      tip: 'A business starts earning the month after you buy it. An upgrade costs $1,000 and adds $150 to monthly profit, but you still sell the business for its original price.',
-    },
-    bank: {
-      title: 'Banker',
-      service: 'Open bank services',
-      quote: 'Your liquid balance adds up cash, investments you can sell, and savings you can withdraw. Net worth includes businesses and CDs and subtracts what you owe.',
-      tip: 'Savings earn monthly interest and can be withdrawn when you need cash. Certificates of deposit pay more, but the money is locked until the CD matures.',
-    },
-    exchange: {
-      title: 'Investment Advisor',
-      service: 'Trade investments',
-      quote: 'Risk is how much your results can vary. A fund with smaller swings can still lose money, and a stock with more upside can fall further.',
-      tip: 'Compare the current price with your average buy-in per share. The market tends to rise in a bull trend and fall in a bear trend. Individual stocks can go either way.',
-    },
-    market: {
-      title: 'Market Manager',
-      service: 'Visit Market Hall',
-      quote: 'A bag of apples sells for $5. The grower gets $2, so you keep $3 per bag. Strawberries and herbs draw different crowds each month.',
-      tip: 'The Fresh Produce Stand costs $1,200. Check the customer orders before you pick what to sell. The delivery board is here too.',
-    },
-    farmers: {
-      title: 'Farmers Market Grower',
-      service: 'Browse the Farmers Market',
-      quote: 'Some mornings I sell every tray of herbs before the bread comes out of the oven. Other mornings everyone is here for rolls.',
-      tip: 'Check which shop is in demand next month before you buy. For cash this month, take a delivery from the board.',
-    },
-    makers: {
-      title: 'Makers Market Organizer',
-      service: 'Browse the Makers Market',
-      quote: 'My first poster order looked like easy money until I added up the tubes, tape, and delivery costs.',
-      tip: 'Compare the payment with what you spend to pack the order. The customer pays when you arrive with the goods.',
-    },
-    library: {
-      title: 'Librarian',
-      service: 'Try the budgeting challenges',
-      quote: 'Before you spend, work out what you need to keep on hand.',
-      tip: 'Try a few examples from the game. You can reveal each answer when you’re ready.',
-    },
-    newsroom: {
-      title: 'Editor',
-      service: 'Read the economic archive',
-      quote: 'The same economic event can hit your businesses and investments in different ways.',
-      tip: 'After each month closes, you can look up its headline and see how much it changed your finances.',
-    },
-  };
+  const { conversations } = TownDialogue;
+  const guide = MoneyverseGuide(Moneyverse, MoneyverseTown, money, signedMoney);
 
   let state;
   let storageAvailable = true;
@@ -138,6 +90,195 @@
     return state?.phase === 'finished' || state?.phase === 'failed';
   }
 
+
+  // NPC lines are plain text. Instructional prompts still work when a line is blank.
+  function quoteText(text) {
+    const span = document.createElement('span');
+    span.textContent = text;
+    return span.innerHTML;
+  }
+
+  function guideLine(id) {
+    const line = TownDialogue.guide[id];
+    return line ? `<blockquote>“${quoteText(line)}”</blockquote>` : '';
+  }
+
+  const portrait = `<svg class="guide-portrait" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
+    <rect width="24" height="24" fill="#d8ebbc"/><path fill="#eeb643" d="M3 24v-4h3v-2h12v2h3v4z"/>
+    <path fill="#955e40" d="M10 17h4v4h-4z"/><path fill="#c88a5b" d="M5 8h14v7h-2v3H7v-3H5z"/>
+    <path fill="#513927" d="M5 9h2v4H5zm12 0h2v4h-2z"/><path fill="#173b2e" d="M6 3h12v4h2v2H4V7h2zM9 11h1v2H9zm5 0h1v2h-1zm-3 4h3v1h-3z"/>
+    <path fill="#ffdf70" d="M11 4h2v2h-2z"/></svg>`;
+
+  function info(id, label) {
+    return `<button type="button" class="term-button" data-action="term" data-id="${id}" aria-label="Explain ${label}">i</button>`;
+  }
+
+  function routeBar() {
+    const { site, hint, pin, next, enabled } = guide.plan(state);
+    const skip = enabled && !pin && next && !['dropoff', 'town'].includes(next.id);
+    return `<div id="route-bar" ${site ? '' : 'hidden'}>
+      ${site ? `<div role="status"><strong>${guide.name(site)}</strong><span>${hint}</span></div>
+        ${pin ? '<button class="text-button" data-action="unpin">Clear route</button>' :
+          skip ? '<button class="text-button" data-action="skip-step">Skip step</button>' : ''}` : ''}
+    </div>`;
+  }
+
+  function missions() {
+    const { steps, completed, next, title, enabled, pin } = guide.plan(state);
+    return `<section class="missions" aria-label="Optional missions">
+      <h3>${title} <span>${completed}/${steps.length}</span></h3>
+      <progress value="${completed}" max="${steps.length}" aria-label="Missions completed"></progress>
+      <ol>${steps.map(step => {
+        const active = enabled && !pin && step === next;
+        const status = step.done ? 'Complete' : step.skipped ? 'Skipped' : active ? 'Next' : 'Optional';
+        return `<li class="${step.done ? 'complete' : active ? 'current' : ''}">
+          <span aria-hidden="true">${step.done ? '✓' : step.skipped ? '–' : active ? '→' : '○'}</span>
+          <span><span class="visually-hidden">${status} </span>${step.label}</span></li>`;
+      }).join('')}</ol>
+    </section>`;
+  }
+
+  function updateGuide(changes) {
+    commit({ ...state, guide: { ...guide.progress(state), ...changes } });
+    refreshHud();
+  }
+
+  function visitSite(site, menu) {
+    const { visited, pin } = guide.progress(state);
+    if ((menu && !visited.includes(site)) || pin === site) {
+      updateGuide({ visited: menu ? [...new Set([...visited, site])] : visited, pin: pin === site ? null : pin });
+    }
+  }
+
+  function showWelcome() {
+    const controls = matchMedia('(pointer: coarse)').matches
+      ? 'Hold a direction button to walk. Tap Interact near a person or door.'
+      : 'Move with WASD or the arrow keys. Press E near a person or door.';
+    openDialog({
+      title: 'Meet your Town Guide', kind: 'welcome', label: 'Start tutorial',
+      body: `<div class="guide-intro">${portrait}<p>Grow your starting <strong>$5,000</strong> over 12 months. Your score is the change in your net worth.</p></div>
+        ${guideLine('welcome')}
+        <div class="guide-welcome">
+          <h3>Follow the yellow arrow</h3><p>${controls}</p>
+          <h3>Try the Bank first</h3><p>Walking and talking are free. You have five financial actions each month. Conversations and menus pause the timer.</p>
+          <p>All steps are optional. Open <strong>Guide</strong> anytime to change the hints or replay the tutorial.</p>
+        </div>`,
+      secondary: '<button type="button" class="button subtle" data-action="skip-tutorial">Skip tutorial</button>',
+      confirm: () => updateGuide({ enabled: true }),
+    });
+  }
+
+  function showGuide() {
+    if (!freezeRound(true)) return;
+    const { enabled, next, hint, site } = guide.plan(state);
+    const line = state.month === 1 && next && enabled && site === next.site ? guideLine(next.id) : '';
+    openDialog({
+      title: 'Town Guide', kind: 'guide', label: 'Back to town',
+      body: `<div class="guide-intro">${portrait}<div><h3>${site ? guide.name(site) : 'Explore at your own pace'}</h3>
+        <p>${hint || 'Use the map to mark a destination, or turn on the arrows for this month’s missions.'}</p></div></div>
+        ${line}
+        <section class="advisor"><h3>Tips for your game</h3>${guide.advisor(state).map(tip => `<p>${tip}</p>`).join('')}</section>
+        <div class="guide-options">
+          <button class="button subtle" data-action="toggle-guide">${enabled ? 'Turn off hints' : 'Turn on hints'}</button>
+          <button class="button subtle" data-action="replay-tutorial">Replay tutorial</button>
+          <button class="button subtle" data-action="glossary">Money terms</button>
+          <button class="button subtle" data-action="map">Town map</button>
+        </div>
+        ${missions()}
+        <p class="small-note">Missions are optional. They don’t affect your score. ${state.month > 1 ? 'Open each location’s menu to explore its topic.' : ''}</p>
+        ${guide.progress(state).skipped.length ? '<button class="text-button" data-action="restore-steps">Restore skipped steps</button>' : ''}`,
+    });
+  }
+
+  function replayTutorial(index = 0) {
+    const keys = Object.keys(guide.lessons);
+    const id = keys[index];
+    const [title, text] = guide.lessons[id];
+    const last = index === keys.length - 1;
+    openDialog({
+      title: 'First month tutorial', kind: 'lesson', label: last ? 'Back to guide' : 'Next step',
+      body: `<div class="guide-intro">${portrait}<div><p>Step ${index + 1} of ${keys.length}</p><h3>${title}</h3></div></div>
+        ${guideLine(id)}<p>${text}</p>
+        ${index === 0 ? '<p>Use WASD, the arrow keys or the on-screen directions to walk. Press E or tap Interact.</p>' : ''}
+        <button class="text-button" data-action="guide">Exit replay</button>`,
+      secondary: index ? `<button class="button subtle" data-action="replay-tutorial" data-id="${index - 1}">Previous</button>` : '',
+      confirm: () => last ? showGuide() : replayTutorial(index + 1),
+    });
+  }
+
+  function showMap() {
+    if (!freezeRound(true)) return;
+    const { width, height, places } = MoneyverseTown;
+    const position = MoneyverseTown.positionOrSpawn(state.player);
+    const { site, pin } = guide.plan(state);
+    const entries = Object.entries(guide.locations);
+    const point = ({ x, y }) => `left:${x / width * 100}%;top:${y / height * 100}%`;
+    openDialog({
+      title: 'Town map', kind: 'map', label: 'Back to town',
+      body: `<div class="map-caption"><strong id="map-position"></strong><span>Choose a stop to follow the arrow</span></div>
+        <div class="map-preview">
+          <canvas aria-hidden="true"></canvas>
+          ${entries.map(([id], i) => {
+            const place = places[id];
+            const marker = { x: place.x, y: place.roof !== undefined ? place.roof + 46 : place.y };
+            if (id === 'town') marker.y -= 56;
+            return `<button class="map-pin${id === site ? ' selected' : ''}" data-action="route" data-id="${id}" style="${point(marker)}" aria-label="Mark ${place.name}">${i + 1}</button>`;
+          }).join('')}
+          <span class="map-player" style="${point(position)}"></span>
+        </div>
+        <div class="map-list">${entries.map(([id, text], i) => `
+          <button class="${id === site ? 'selected' : ''}" data-action="route" data-id="${id}">
+            <span>${i + 1}</span><div><strong>${places[id].name}</strong><small>${text}</small></div>
+          </button>`).join('')}</div>`,
+      secondary: pin ? '<button class="button subtle" data-action="unpin">Clear route</button>' : '',
+    });
+    const player = MoneyverseTown.overview(dialog.querySelector('canvas'), position);
+    dialog.querySelector('#map-position').textContent = `You’re in ${player.district}`;
+  }
+
+  function explainTerm(id) {
+    const definitions = guide.glossary(state);
+    const [title, text] = definitions[id] ?? [];
+    openDialog({
+      title: title ?? 'Money terms',
+      body: text ? `<p>${text}</p>` : Object.values(definitions).map(([name, description]) =>
+        `<details class="inset definition"><summary>${name}</summary><p>${description}</p></details>`).join(''),
+      label: text ? 'Got it' : 'Back to guide',
+      confirm: text ? undefined : showGuide,
+    });
+  }
+
+  function lessonAt(site, menu) {
+    const { enabled, next, steps } = guide.plan(state);
+    if (!enabled || state.month !== 1) return '';
+    let id;
+    if (deliveryDestination() === site) id = 'dropoff';
+    else if (next?.id === 'pickup' && localMarkets[site]) id = 'pickup';
+    else if (next?.site === site) id = next.id;
+    else if (['exchange', 'market'].includes(site) && !steps.find(step => step.id === site)?.skipped) id = site;
+    if (!id || !guide.lessons[id]) return '';
+    const [title, instruction] = guide.lessons[id];
+    const text = id === 'bank' && state.cash < 50000
+      ? 'Try a smaller deposit. Leave some cash available for unexpected bills.' : instruction;
+    const line = !menu || !conversations[site] ? guideLine(id) : '';
+    const example = menu && id === 'bank' && state.cash >= 50000
+      ? '<button type="button" class="text-button" data-action="try-deposit">Fill in $500 →</button>' : '';
+    return `<div class="service-lesson"><strong>${title}</strong>${line}<p>${text}</p>${example}</div>`;
+  }
+
+  function reportTips(report, current) {
+    const { change, good, watch, action, last } = guide.feedback(state, report);
+    const progress = current && guide.progress(state).enabled ? guide.plan(state) : null;
+    return `<section class="report-tips">
+      <h3>Net worth change <span class="${tone(change)}">${signedMoney(change)}</span></h3>
+      ${progress ? `<p>Month ${report.month} missions completed <strong>${progress.completed}/${progress.steps.length}</strong></p>` : ''}
+      ${progress && report.month === 1 ? `${guideLine('report')}<p>${guide.lessons.report[1]}</p>` : ''}
+      <p><strong>Income and gains</strong> ${good}</p>
+      <p><strong>Costs and risks</strong> ${watch}</p>
+      <p><strong>${last ? 'For your next run' : 'Next step'}</strong> ${action}</p>
+    </section>`;
+  }
+
   function startScreen() {
     const label = !state ? 'Play game' : runEnded() ? 'View results' : 'Resume game';
     return `<section class="intro">
@@ -145,7 +286,7 @@
         <p class="eyebrow">A financial RPG</p>
         <h1 tabindex="-1">MONEY<span>VERSE</span></h1>
         <p class="intro-lead">Explore the town, build a business, and manage your money for a year of surprises.</p>
-        ${!state ? '<p class="intro-goal"><strong>In your first month, visit the Banker.</strong> Decide how much cash to keep for a surprise bill.</p>' : ''}
+        ${!state ? '<p class="intro-goal"><strong>New in town?</strong> Follow the Town Guide through your first month, or explore on your own.</p>' : ''}
         <div class="button-row"><button class="button primary" data-action="play">${label} <span aria-hidden="true">→</span></button>
           ${state ? '<button class="button subtle" data-action="restart">New game</button>' : ''}</div>
       </div>
@@ -193,9 +334,9 @@
       <div class="metric"><span class="metric-label">Cash</span>
         <strong id="cash-balance" class="${balance.cash < 0 ? 'negative-balance' : ''}">${money(balance.cash)}</strong>
         ${advance ? `<small class="payday-owed">Payday loan owed <b id="payday-owed">${money(balance.debt)}</b></small>` : ''}</div>
-      <div class="metric"><span class="metric-label">Liquid balance</span>
+      <div class="metric"><span class="metric-label">Liquid balance ${info('liquid', 'liquid balance')}</span>
         <strong id="liquid-balance" class="${balance.liquidBalance < 0 ? 'negative-balance' : ''}">${money(balance.liquidBalance)}</strong></div>
-      <div class="metric"><span class="metric-label">Net worth gain</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>${Moneyverse.isTestRun(state) ? 'Developer test run' : MoneyverseRanked.runOf(state) ? 'Leaderboard run' : 'Compared with starting $5,000'}</small></div>
+      <div class="metric"><span class="metric-label">Net worth gain ${info('worth', 'net worth gain')}</span><strong id="net-worth-gain" class="${score < 0 ? 'negative-score' : ''}">${signedMoney(score)}</strong><small>${Moneyverse.isTestRun(state) ? 'Developer test run' : MoneyverseRanked.runOf(state) ? 'Leaderboard run' : 'Compared with starting $5,000'}</small></div>
       <div class="metric"><span class="metric-label">Actions left</span><strong>${state.actions}<small> / ${rules.actions}</small></strong><span class="pips" aria-hidden="true">${pips}</span></div>
     </section>`;
   }
@@ -213,6 +354,11 @@
     return `Your liquid balance was ${money(report.liquidBalance)} at the end of month ${report.month}. The game ends if it’s below $0 again after month ${report.month + 1}’s income and bills.`;
   }
 
+  function advisorTip() {
+    const tip = guide.advisor(state, { live: true })[0];
+    return `<div class="advisor-tip"><button class="text-button" data-action="guide">${portrait} Town Guide</button><p>${tip}</p></div>`;
+  }
+
   function activity() {
     const trades = state.transactions.filter(item => item.month === state.month);
     const incident = state.clock?.charged ? incidents[state.clock.incidentId] : null;
@@ -222,6 +368,7 @@
     const previous = state.reports.find(report => report.month === state.month - 1);
     return `<aside class="activity" id="game-activity">
       <h2>This month</h2>
+      ${state.phase === 'playing' ? missions() : ''}
       ${state.phase === 'playing' && delivery && !delivery.delivered ? `<section class="delivery-reminder">
         <h3>On delivery</h3><p><strong>${delivery.cargo}</strong> → ${services[delivery.to].title}</p>
         <p>Arrive before month end to collect ${money(delivery.payment)}.</p></section>` : ''}
@@ -234,13 +381,14 @@
       ${trades.length || incident || poolRepair ? `<ul class="activity-list">${trades.map(item =>
         `<li><span>${Moneyverse.transactionLabel(item)}${item.sharePrice !== undefined ? `<small>at ${money(item.sharePrice)} per share</small>` : ''}</span><strong class="${tone(item.cashChange)}">${signedMoney(item.cashChange)}</strong></li>`).join('')}
         ${incident ? `<li><span>${incident.title}</span><strong class="loss">${signedMoney(-state.clock.incidentCost)}</strong></li>` : ''}
-        ${poolRepair ? `<li><span>Pool phone repair</span><strong class="loss">${signedMoney(-poolRepair.cost)}</strong></li>` : ''}</ul>` : '<p>No transactions yet.</p>'}
+        ${poolRepair ? `<li><span>Pool phone repair</span><strong class="loss">${signedMoney(-poolRepair.cost)}</strong></li>` : ''}</ul>` : ''}
       ${state.actions === 0 && state.phase === 'playing' && state.month < rules.months ? `<p class="small-note">You’ll have ${rules.actions} more actions next month.</p>` : ''}
+      ${state.phase === 'playing' && guide.progress(state).enabled ? advisorTip() : ''}
       ${previous ? `<div class="last-event"><span class="eyebrow">Last month’s event</span><strong>${events[previous.eventId].title}</strong>
         <button class="text-button" data-action="history" data-month="${previous.month}">Review month ${previous.month} →</button></div>` : ''}
       ${state.phase === 'playing' ? `<section class="market-watch" aria-labelledby="market-watch-title">
         <h3 id="market-watch-title">Market watch</h3>
-        <p><strong id="market-watch-trend">${marketTrendLabel()}</strong> · Quotes update every five seconds in town.</p>
+        <p><strong id="market-watch-trend">${marketTrendLabel()}</strong> ${info('trend', 'market trends')} · Quotes update every five seconds in town.</p>
         <div id="market-watch-prices">${marketWatchPrices()}</div>
       </section>` : ''}
     </aside>`;
@@ -387,7 +535,7 @@
       </details>
       <details class="bank-section" id="cd-section">
         <summary>Certificates of deposit (CDs) <span>${money(balance.cdValue)}</span></summary>
-        <div class="bank-options"><p>Deposit at least $100. Your money stays locked until maturity, when the principal and interest return to cash automatically.</p>
+        <div class="bank-options"><p>Certificates of deposit ${info('cd', 'certificates of deposit')}</p><p>Deposit at least $100. Your money stays locked until maturity, when the principal and interest return to cash automatically.</p>
           <div class="shop-list">${Object.entries(certificates).map(([id, plan]) => {
             const due = Moneyverse.maturityMonth(state.month, plan);
             return `<section class="shop-card"><div class="shop-heading"><h3>${plan.name}</h3><span class="tag">${plan.rate / 100}% annual rate</span></div>
@@ -409,7 +557,7 @@
     const advance = Moneyverse.paydayBalance(state);
     if (advance) {
       return `<section class="inset">
-        <h3>Payday loan repayment</h3>
+        <h3>Payday loan repayment ${info('interest', 'compound interest')}</h3>
         ${rows([['Owed now', money(advance.total), 'loss'],
           ['Cash advanced', money(advance.principal)],
           advance.fee ? ['Original one-time fee', money(advance.fee), 'loss'] :
@@ -431,7 +579,7 @@
       </section>`;
     }
 
-    return `<p>Interest compounds at ${payday.monthlyInterestPercent}% per full ${rules.monthSeconds / 60}-minute game month, based on how long you hold the advance. Any unpaid balance comes out of your ${money(rules.income)} paycheck when this month closes. Taking an advance costs one action.</p>
+    return `<p>Compound interest ${info('interest', 'compound interest')} accrues at ${payday.monthlyInterestPercent}% per full ${rules.monthSeconds / 60}-minute game month, based on how long you hold the advance. Any unpaid balance comes out of your ${money(rules.income)} paycheck when this month closes. Taking an advance costs one action.</p>
       ${state.actions === 0 ? '<p class="bank-note bank-limit">You have no actions left this month.</p>' : ''}
       <div class="shop-list">${payday.amounts.map(amount => {
         const fullMonthInterest = Moneyverse.paydayInterest(amount, rules.monthSeconds * 1000);
@@ -493,7 +641,7 @@
   }
 
   function peSummary({ referencePE }) {
-    return referencePE ? `<p class="pe-ratio">Reference P/E <strong>${referencePE}×</strong></p>` : '';
+    return referencePE ? `<p class="pe-ratio">Reference P/E <strong>${referencePE}×</strong> ${info('pe', 'P/E ratio')}</p>` : '';
   }
 
   function marketView() {
@@ -550,7 +698,8 @@
     const prices = Moneyverse.marketPrices(state);
     return `<section class="market-panel" aria-labelledby="market-title">
         <h3 id="market-title">Market price history</h3>
-        <p><strong>${marketTrendLabel()}</strong> · Stocks tend to ${Moneyverse.marketTrend(state) === 'bear' ? 'fall' : 'rise'} during this trend. Prices update every five seconds in town and freeze while you trade.</p>
+        <p><strong>${marketTrendLabel()}</strong> ${info('trend', 'market trends')} · Stocks tend to ${Moneyverse.marketTrend(state) === 'bear' ? 'fall' : 'rise'} during this trend. Prices update every five seconds in town and freeze while you trade.</p>
+        <p>Compare investments to explore diversification ${info('diversify', 'diversification')}</p>
         <div class="market-picker" role="group" aria-label="Choose an investment to chart">${Object.entries(investments).map(([id, asset]) =>
           `<button class="button subtle" data-action="market-asset" data-id="${id}" aria-pressed="${marketAsset === id}">${asset.name}</button>`).join('')}</div>
         <div class="market-picker" role="group" aria-label="Price history period">
@@ -626,9 +775,17 @@
               <span class="coffee-boost" id="coffee-boost" hidden>${coffee.speed}× speed · <span role="timer" aria-label="Coffee boost time left"></span></span>
             </div>
             <p class="town-keys" id="town-keys"><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Move</span><span><kbd>E</kbd> Interact</span><span class="town-touch-hint">Hold a direction button to move</span></p>
-            <button type="button" class="button subtle pause-button" data-action="pause" aria-keyshortcuts="Escape"><span aria-hidden="true">Ⅱ</span> Pause</button>
+            <div class="town-tools">
+              <button type="button" class="button subtle" data-action="guide">${portrait} Guide</button>
+              <button type="button" class="button subtle" data-action="map" aria-keyshortcuts="M">Map <kbd>M</kbd></button>
+              <button type="button" class="button subtle pause-button" data-action="pause" aria-keyshortcuts="Escape"><span aria-hidden="true">Ⅱ</span> Pause</button>
+            </div>
           </div>
-          <canvas width="800" height="460" tabindex="0" aria-label="Top-down town with Downtown, Market Row, Library Walk, Pond Park, and Market Square east of Market Hall" aria-describedby="town-keys town-district town-prompt">Your browser needs canvas support to display the town.</canvas>
+          ${routeBar()}
+          <div class="town-viewport">
+            <canvas width="800" height="460" tabindex="0" aria-label="Top-down town with Downtown, Market Row, Library Walk, Pond Park, and Market Square east of Market Hall" aria-describedby="town-keys town-district town-prompt">Your browser needs canvas support to display the town.</canvas>
+            <div hidden class="route-arrow" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M3 11H15V3L30 16L15 29V21H3Z" fill="#ffde54" stroke="#46340d" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
+          </div>
           <div class="town-controls">
             <p id="town-prompt" role="status"></p>
             <div class="touch-move" role="group" aria-label="Move character">
@@ -659,17 +816,21 @@
 
   function showService(site, showMenu = !conversations[site], feedback = '') {
     if (!freezeRound(true)) return;
+    visitSite(site, showMenu);
     const npc = conversations[site];
     const location = services[site];
     const title = showMenu ? location.title : npc.title;
-    const body = showMenu ? location.content(Moneyverse.totals(state)) : `<blockquote>“${npc.quote}”</blockquote><p>${npc.tip}</p>`;
+    const plan = guide.plan(state);
+    const onward = feedback && plan.enabled && plan.site && plan.site !== site
+      ? `<p class="onward service-notice" role="status">${feedback} Return to town and follow the arrow to <strong>${guide.name(plan.site)}</strong>.</p>` : '';
+    const body = showMenu ? location.content(Moneyverse.totals(state)) : `<blockquote>“${quoteText(npc.quote)}”</blockquote><p>${quoteText(npc.tip)}</p>`;
     service.dataset.site = site;
     service.dataset.menu = String(showMenu);
     service.innerHTML = `<div class="dialog-head">
         <h2 id="service-title" tabindex="-1">${title}</h2>
         <p class="service-status">Cash ${money(state.cash)} <span aria-hidden="true">·</span> Actions left ${state.actions} / ${rules.actions} <span aria-hidden="true">·</span> ${countdown()} left (paused)</p>
       </div>
-      <div class="dialog-body">${deliveryDropoff(site)}${body}${feedback ? `<p class="service-notice" role="status">${feedback}</p>` : ''}</div>
+      <div class="dialog-body">${onward}${deliveryDropoff(site)}${lessonAt(site, showMenu)}${body}${feedback && !onward ? `<p class="service-notice" role="status">${feedback}</p>` : ''}</div>
       <div class="dialog-actions">
         <button class="button subtle" data-action="close-service">Back to town</button>
         ${showMenu ? '' : `<button class="button primary" data-action="service-menu">${npc.service} <span aria-hidden="true">→</span></button>`}
@@ -691,7 +852,7 @@
     showService(service.dataset.site, service.dataset.menu === 'true', feedback);
     for (const [id, open] of opened) document.getElementById(id).open = open;
     for (const [id, value] of amounts) document.getElementById(id).value = value;
-    service.scrollTop = scroll;
+    service.scrollTop = service.querySelector('.onward') ? 0 : scroll;
   }
 
   function resultsScreen() {
@@ -737,6 +898,11 @@
 
   function visit(target) {
     if (syncRound()) return;
+    if (target.id === 'guide') {
+      visitSite('guide', true);
+      showGuide();
+      return;
+    }
     if (!target.secret) {
       showService(target.id);
       return;
@@ -768,6 +934,7 @@
         onPosition: player => commit({ ...state, player }),
         onEnterPool: handlePoolEntry,
       });
+      town.setDestination(guide.plan(state).site);
       refreshCoffee();
       if (state.phase === 'playing') town.focus();
     } else if (focus) app.querySelector('h1').focus();
@@ -781,7 +948,9 @@
     app.querySelector('#game-hud').outerHTML = dashboard(Moneyverse.totals(state));
     app.querySelector('#game-activity').outerHTML = activity();
     app.querySelector('#notice').textContent = notice;
+    app.querySelector('#route-bar').outerHTML = routeBar();
     town?.setDeliveryDestination(deliveryDestination());
+    town?.setDestination(guide.plan(state).site);
   }
 
   function refreshMarketHud() {
@@ -1151,13 +1320,14 @@
     return true;
   }
 
-  function openDialog({ title, body, label = 'Close', confirm, cancel = false, kind = 'info' }) {
+  function openDialog({ title, body, label = 'Close', confirm, cancel = false, kind = 'info', secondary = '' }) {
     if (!freezeRound(true)) return;
     modalKind = kind;
+    dialog.dataset.kind = kind;
     dialogContent.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${title}</h2>
       ${roundActive() ? `<p class="service-status">${countdown()} left${isPaused() ? ' (paused)' : ''}</p>` : ''}</div>
       <div class="dialog-body">${body}</div>
-      <div class="dialog-actions">${cancel ? '<button type="button" class="button subtle" id="dialog-cancel" autofocus>Cancel</button>' : ''}
+      <div class="dialog-actions">${secondary}${cancel ? '<button type="button" class="button subtle" id="dialog-cancel" autofocus>Cancel</button>' : ''}
         <button type="button" class="button primary" id="dialog-confirm"${cancel ? '' : ' autofocus'}>${label}</button></div>`;
     dialogContent.querySelector('#dialog-cancel')?.addEventListener('click', () => dialog.close());
     dialogContent.querySelector('#dialog-confirm').addEventListener('click', () => {
@@ -1166,7 +1336,7 @@
     });
     dialog.showModal();
     dialog.scrollTop = 0;
-    if (kind === 'report') {
+    if (['report', 'guide', 'map', 'lesson'].includes(kind)) {
       const titleElement = dialogContent.querySelector('#dialog-title');
       titleElement.tabIndex = -1;
       titleElement.focus({ preventScroll: true });
@@ -1215,6 +1385,7 @@
     openDialog({
       title: `Month ${report.month} report`,
       body: `${balanceStatus}${report.timedOut ? '<p class="timeout-note">Time ran out. The month closed automatically.</p>' : ''}
+        ${reportTips(report, current)}
         ${incident ? incidentCard(incident, report.incidentCost) : ''}
         <section class="event-card"><p class="eyebrow">Economic event</p><h3>${event.title}</h3><p>${event.description}</p><strong class="${tone(effect)}">${effectLabel}</strong></section>
         ${paidEarly.total ? `<section class="event-card"><h3>Payday loan repaid early</h3>
@@ -1310,7 +1481,7 @@
           : `${result.label}. ${state.actions} ${state.actions === 1 ? 'action' : 'actions'} left.`;
         refreshHud();
         refreshService(notice);
-        if (type === 'deposit-savings') {
+        if (type === 'deposit-savings' && !service.querySelector('.onward')) {
           service.querySelector('#amount-deposit-savings:enabled')?.focus();
         }
       },
@@ -1324,7 +1495,7 @@
     const advances = new Intl.ListFormat('en-US', { type: 'disjunction' }).format(payday.amounts.map(money));
     openDialog({
       title: 'How to play',
-      body: `<ol class="instructions">
+      body: `<p>Open <strong>Guide</strong> for monthly missions, tips and the tutorial. Use <strong>Map</strong> or press M to mark a destination. The yellow arrow points the way.</p><ol class="instructions">
         <li><strong>${touch ? 'Hold a direction button to move.' : 'Explore with WASD or the arrow keys.'}</strong> Walk up to a person, entrance, or the Town Center sign and ${touch ? 'tap Interact' : 'press E'} when prompted. ${touch ? 'Tap Pause to pause while exploring.' : 'Press Esc to close a menu or pause while exploring.'}</li>
         <li><strong>Start with ${money(rules.startCash)} in cash.</strong> Visit the Business District to manage a business, the Bank to save or open a CD, and the Stock Exchange to trade.</li>
         <li><strong>Explore beyond Downtown.</strong> Follow the main road east from the Newsroom to Market Hall. Choose produce for your stand or check delivery jobs there. Continue east to the Farmers Market and Makers Market. The library and Pond Park are south of the main road.</li>
@@ -1389,6 +1560,7 @@
 
   async function startGame() {
     if (startingRun) return;
+    const firstVisit = !state && !testMode;
     startingRun = true;
     notice = '';
     freezeRound(false);
@@ -1408,6 +1580,7 @@
     screen = 'game';
     startingRun = false;
     render({ focus: true });
+    if (firstVisit) showWelcome();
   }
 
   function restart() {
@@ -1465,6 +1638,42 @@
       case 'developer-tools':
         openDeveloperTools();
         break;
+      case 'skip-tutorial':
+        dialog.close();
+        break;
+      case 'skip-step': {
+        const { next } = guide.plan(state);
+        if (next) updateGuide({ skipped: [...guide.progress(state).skipped, next.id] });
+        town.focus();
+        break;
+      }
+      case 'restore-steps':
+        updateGuide({ skipped: [], enabled: true, pin: null });
+        showGuide();
+        break;
+      case 'toggle-guide':
+        updateGuide({ enabled: !guide.progress(state).enabled, pin: null });
+        dialog.close();
+        break;
+      case 'guide':
+        showGuide();
+        break;
+      case 'replay-tutorial':
+        replayTutorial(Number(id ?? 0));
+        break;
+      case 'map':
+        showMap();
+        break;
+      case 'route':
+      case 'unpin':
+        updateGuide({ pin: action === 'route' ? id : null });
+        if (dialog.open) dialog.close();
+        town.focus();
+        break;
+      case 'term':
+      case 'glossary':
+        explainTerm(id);
+        break;
       case 'interact':
         town?.interact();
         break;
@@ -1484,6 +1693,14 @@
       case 'trade':
         confirmTrade(type, id);
         break;
+      case 'try-deposit': {
+        const amount = service.querySelector('#amount-deposit-savings');
+        service.querySelector('#savings-section').open = true;
+        amount.value = '500';
+        amount.focus();
+        amount.scrollIntoView({ block: 'center' });
+        break;
+      }
       case 'max': {
         const form = button.closest('form');
         const available = Number(form.dataset.max);
@@ -1567,6 +1784,12 @@
   });
 
   document.addEventListener('keydown', event => {
+    if (event.key.toLowerCase() === 'm' && !event.altKey && !event.metaKey && !event.ctrlKey && !event.repeat &&
+        roundActive() && !service.open && !incidentDialog.open && !pauseDialog.open) {
+      if (dialog.open && modalKind === 'map') dialog.close();
+      else if (!dialog.open && !syncRound()) showMap();
+      return;
+    }
     if (event.key !== 'Escape' || !roundActive() || service.open || incidentDialog.open) return;
     if (dialog.open && !pauseDialog.open) return;
     event.preventDefault();
