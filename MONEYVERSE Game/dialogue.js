@@ -1,15 +1,15 @@
-// The guide works without character dialogue. Add plain text here when ready.
+// Town Guide dialogue for the first month and tutorial replay.
 const TownDialogue = (() => {
   const guide = {
-    welcome: '',
-    bank: '',
-    business: '',
-    exchange: '',
-    market: '',
-    pickup: '',
-    dropoff: '',
-    town: '',
-    report: '',
+    welcome: 'Welcome to MONEYVERSE Town! You have just relocated to MONEYVERSE Town with $5,000 in your pocket. What will you do – start a business, buy stocks, or deposit money in the bank? Good Luck with it!',
+    bank: 'What will happen when your car fails you the day after tomorrow? By saving your money in a savings account, you can get prepared for such contingencies.',
+    business: 'Notice that Café? It makes its regular monthly profit of $250. At that pace, how long will it take for it to recover the cost of $2,000?',
+    exchange: 'Stock prices can go up or down in one day. Holding stocks of various firms can minimize risk if any of them faces difficulties. This is referred to as diversification.',
+    market: 'At Market Hall, you can sell your own produce from your stand or take a job delivering products from the notice board. What would you do first?',
+    pickup: 'You will pay for your packing materials in advance. Check where your order is heading to before accepting it. You will have the whole month to get it there.',
+    dropoff: 'Once you find the client, verify the delivery in order to get paid. Deduct your packing cost from the amount you are getting paid. That’s your profit!',
+    town: 'Payday time? Come to our Town Center and get your payday early. Your monthly report will contain all the information about your earnings and expenses.',
+    report: 'And there you have your first month in town! What decision would you repeat and what would you do differently next month?',
   };
 
   const conversations = {
