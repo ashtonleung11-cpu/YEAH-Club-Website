@@ -14,7 +14,11 @@ Using the full timer in all 12 months gives you 60 minutes of active play. Visit
 
 ## Town Guide
 
-The first time you play, choose **Start tutorial** or **Skip tutorial**. Open **Guide** or talk to the Town Guide beside Town Center to review lessons, turn hints on or off, and look up money terms. The nine lesson cards replay without repeating trades. The yellow arrow follows your current mission, a delivery customer, or a destination you mark on the map.
+At the start of each new game, the Town Guide walks over to say hi. The timer stays paused until you choose **Start tutorial** to follow the guide to the Bank or **Skip tutorial** to explore on your own. Resuming a save goes straight back to your game.
+
+If you skipped the tutorial, choose **Guide → Walk with guide**. Follow the yellow arrow to the Town Guide. The guide walks to each mission stop and waits there. Walk up and press **E** or tap **Interact** to hear about the place. Open the location’s services or choose **Next stop** to continue without completing the optional task. You can also go straight to the staff. Talking is free and pauses the clock.
+
+Mark a place on the map to send the guide there, even with hints off. Mark **Town Guide** to ask the guide to wait where they are. **Clear route** returns to your missions. With hints off and no destination marked, the guide walks back to Town Center. Open **Guide** anytime to change hints, look up terms or replay the nine lesson cards without repeating trades.
 
 The monthly checklist is optional. Open a location’s menu for exploration goals. Purchases, deposits and deliveries count when confirmed. Checklists never change your money, actions or leaderboard score. Reports compare your net worth with the previous month and show a tip based on what happened.
 

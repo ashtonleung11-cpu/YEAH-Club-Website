@@ -355,6 +355,18 @@ dialog::backdrop { background: #16291f9c; }
 .town-tools .button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; min-height: 35px; font-size: .82rem; }
 .guide-portrait { width: 22px; height: 22px; border-radius: 5px; flex: none; }
 .town-viewport { position: relative; }
+#dialog[data-kind="arrival"] { margin: auto 16px 16px auto; width: fit-content; border: 0; border-radius: 10px; box-shadow: 0 2px 10px #173b2e24; }
+#dialog[data-kind="arrival"]::backdrop { background: transparent; }
+.guide-hello {
+  position: absolute; transform: translateY(-50%); padding: 5px 18px;
+  border: 2px solid var(--forest); border-radius: 12px; background: var(--paper);
+  color: var(--forest); font-size: 1.05rem; font-weight: 850; box-shadow: 0 3px 0 #173b2e33;
+}
+.guide-hello::after {
+  content: ''; position: absolute; left: -7px; top: 50%; width: 10px; height: 10px;
+  background: var(--paper); border: solid var(--forest); border-width: 0 0 2px 2px;
+  transform: translateY(-50%) rotate(45deg);
+}
 .route-arrow { position: absolute; width: 34px; height: 34px; pointer-events: none; }
 .route-arrow svg { display: block; filter: drop-shadow(0 1px 1px #45330e33); }
 @media (prefers-reduced-motion: no-preference) {
@@ -380,6 +392,10 @@ dialog::backdrop { background: #16291f9c; }
 .missions .complete { color: var(--gain); }
 .guide-intro { display: flex; align-items: center; margin-bottom: 16px; gap: 14px; }
 .guide-intro .guide-portrait { width: 56px; height: 56px; border-radius: 12px; }
+.guide-directions { margin-bottom: 14px; }
+#dialog[data-kind="introduction"] .guide-intro h3 { font-size: 1.15rem; }
+#dialog[data-kind="introduction"] .dialog-actions { flex-wrap: wrap; align-items: center; }
+#dialog[data-kind="introduction"] #dialog-cancel { margin-right: auto; }
 .guide-intro strong { color: var(--forest); }
 .guide-welcome h3, .advisor h3 { margin: 12px 0 3px; }
 .guide-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 16px 0 8px; }
@@ -428,9 +444,11 @@ dialog::backdrop { background: #16291f9c; }
   #route-bar:not([hidden]) { padding-inline: 10px; font-size: .78rem; }
   #route-bar strong { display: block; }
   .map-list { grid-template-columns: 1fr; }
+  #dialog[data-kind="introduction"] #dialog-cancel { flex-basis: 100%; }
+  #dialog[data-kind="introduction"] .dialog-actions .button { flex: 1 1 auto; }
   .map-pin { height: 24px; width: 24px; font-size: .7rem; border-width: 1px; }
   .map-player { width: 11px; height: 11px; box-shadow: 0 0 0 2px #1465ba42; }
-  .map-pin[data-id="guide"] { margin: 17px 0 0 7px; }
+  .map-pin[data-id="guide"] { margin-top: 5px; }
   .map-pin[data-id="coffee"] { margin: 14px 0 0 8px; }
   .map-pin[data-id="library"] { margin: -4px 0 0 -5px; }
   #dialog[data-kind="map"] .dialog-body, .dialog-actions { padding-inline: 12px; }

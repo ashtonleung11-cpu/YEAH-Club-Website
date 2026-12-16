@@ -49,7 +49,7 @@ const MoneyverseTown = (() => {
   const places = Object.fromEntries([center, guide, paydayCounter, coffeeStand,
     ...buildings.map(site => ({ id: site.id, name: site.name, x: site.doorX, y: site.npcY, roof: site.y })),
   ].map(place => [place.id, place]));
-  const targets = [guide, center, coffeeStand, paydayCounter, ...buildings.map(site => ({ id: site.id, name: site.person, x: site.doorX, y: site.npcY, doorY: site.doorY })), ...secrets];
+  const targets = [center, coffeeStand, paydayCounter, ...buildings.map(site => ({ id: site.id, name: site.person, x: site.doorX, y: site.npcY, doorY: site.doorY })), ...secrets];
   const testLocations = Object.fromEntries([
     { ...center, position: { x: center.x, y: center.y + 30 } },
     { ...paydayCounter, position: { x: paydayCounter.x, y: paydayCounter.y + 30 } },
@@ -58,7 +58,6 @@ const MoneyverseTown = (() => {
     { id: 'pool', name: 'Pool entrance', position: { x: pool.x + pool.w / 2, y: pool.y - 14 } },
   ].map(({ id, name, position }) => [id, { name, position }]));
   const solids = [
-    { x: guide.x - 11, y: guide.y - 11, w: 22, h: 16 },
     coffeeCounter,
     paydayBooth,
     ...buildings,
@@ -68,6 +67,106 @@ const MoneyverseTown = (() => {
   ];
   const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const movement = { w: 'up', a: 'left', s: 'down', d: 'right', arrowup: 'up', arrowleft: 'left', arrowdown: 'down', arrowright: 'right' };
+
+  // The main road has two branches, one to the square and one to Library Walk.
+  // Every stop leaves the normal entrance and its conversation range clear.
+  const mainY = 270;
+  const walkY = 584;
+  const crossingX = 830;
+  const stops = {
+    welcome: { x: spawn.x + 40, y: spawn.y },
+    town: { x: guide.x, y: guide.y },
+    payday: { x: paydayCounter.x - 60, y: mainY },
+    coffee: { x: coffeeStand.x + 45, y: walkY },
+    ...Object.fromEntries(buildings.map(site => [site.id, site.id === 'library'
+      ? { x: site.doorX - 55, y: walkY }
+      : { x: site.doorX + 60, y: mainY }])),
+  };
+
+  function guidePosition(point) {
+    const { x, y } = point ?? {};
+    const valid = Number.isFinite(x) && Number.isFinite(y) && (
+      (y === mainY && x >= stops.business.x && x <= stops.makers.x) ||
+      (x === guide.x && y >= mainY && y <= guide.y) ||
+      (y === spawn.y && x >= stops.welcome.x && x <= guide.x) ||
+      (x === crossingX && y >= mainY && y <= walkY) ||
+      (y === walkY && x >= crossingX && x <= stops.coffee.x)
+    );
+    return valid ? { x, y } : { x: guide.x, y: guide.y };
+  }
+
+  function guidePath(from, end) {
+    const path = [];
+    let { x, y } = from;
+    function leg(nextX, nextY) {
+      if (x === nextX && y === nextY) return;
+      x = nextX;
+      y = nextY;
+      path.push({ x, y });
+    }
+    // Enter and leave the meeting spot from the right, clear of the Town Center sign.
+    if (y === spawn.y && x < guide.x) {
+      if (end === stops.welcome) {
+        leg(end.x, end.y);
+        return path;
+      }
+      leg(guide.x, y);
+    }
+    // A skipped step or a new pin can change the route halfway down any road.
+    if (y === walkY && end.y !== walkY) leg(crossingX, walkY);
+    const turn = end === stops.welcome ? guide.x : end.y === walkY ? crossingX : end.x;
+    if (x !== turn && !(y === walkY && end.y === walkY)) {
+      leg(x, mainY);
+      leg(turn, mainY);
+    }
+    leg(x, end.y);
+    leg(end.x, end.y);
+    return path;
+  }
+
+  function createWalker(saved) {
+    const actor = { ...guide, ...guidePosition(saved), facing: 'down', stop: null, walking: false };
+    let path = [];
+    let goalSite;
+
+    function setRoute(site) {
+      if (site === goalSite) return;
+      goalSite = site;
+      // Marking the guide on the map asks them to wait where they are.
+      path = site === 'guide' ? [] : guidePath(actor, stops[site] ?? stops.town);
+      actor.walking = path.length > 0;
+      actor.stop = actor.walking || site === 'guide' ? null : site;
+      if (!actor.walking) actor.facing = 'down';
+    }
+
+    function advance(seconds) {
+      if (!actor.walking) return;
+      let distance = seconds * (goalSite === 'welcome' ? 82 : 148);
+      while (path.length && distance > 0) {
+        const goal = path[0];
+        const dx = goal.x - actor.x;
+        const dy = goal.y - actor.y;
+        const remaining = Math.abs(dx) + Math.abs(dy);
+        actor.facing = dx ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+        if (distance < remaining) {
+          actor.x += Math.sign(dx) * distance;
+          actor.y += Math.sign(dy) * distance;
+          return;
+        }
+        actor.x = goal.x;
+        actor.y = goal.y;
+        path.shift();
+        distance -= remaining;
+      }
+      if (!path.length) {
+        actor.walking = false;
+        actor.stop = goalSite;
+        actor.facing = goalSite === 'welcome' ? 'left' : 'down';
+      }
+    }
+
+    return { actor, setRoute, advance };
+  }
 
   function inPool({ x, y }) {
     return x >= pool.x && x < pool.x + pool.w && y >= pool.y && y < pool.y + pool.h;
@@ -94,23 +193,31 @@ const MoneyverseTown = (() => {
     return { ...spawn };
   }
 
-  function move(position, dx, dy, distance) {
+  function move(position, dx, dy, distance, actor) {
     const length = Math.hypot(dx, dy);
     if (!length || distance <= 0) return position;
     const steps = Math.ceil(distance / (radius / 2));
     const stepX = dx * distance / (length * steps);
     const stepY = dy * distance / (length * steps);
     let { x, y } = position;
+    function canStep(nx, ny) {
+      if (!walkable(nx, ny)) return false;
+      // A passing guide must never pin the player against a wall.
+      if (!actor || actor.walking) return true;
+      const gap = Math.hypot(nx - actor.x, ny - actor.y);
+      return gap >= 22 || gap > Math.hypot(x - actor.x, y - actor.y);
+    }
     for (let step = 0; step < steps; step++) {
-      if (walkable(x + stepX, y)) x += stepX;
-      if (walkable(x, y + stepY)) y += stepY;
+      if (canStep(x + stepX, y)) x += stepX;
+      if (canStep(x, y + stepY)) y += stepY;
     }
     return { x, y };
   }
 
-  function nearby({ x, y }) {
-    let nearest = null;
-    let best = range;
+  function nearby({ x, y }, actor = guide) {
+    const distanceToGuide = Math.hypot(x - actor.x, y - actor.y);
+    let nearest = distanceToGuide < range ? actor : null;
+    let best = Math.min(range, distanceToGuide);
     for (const target of targets) {
       const byNpc = Math.hypot(x - target.x, y - target.y);
       // Doors are also service entrances when approached from outside, in front.
@@ -131,7 +238,13 @@ const MoneyverseTown = (() => {
     return x < 1100 ? 'Library Walk' : 'Pond Park';
   }
 
-  function draw(ctx, terrain, view, player, facing, stride, target, deliveryTo) {
+  function guideLabelY(actor, player) {
+    if (actor.y >= spawn.y && actor.x >= stops.welcome.x && actor.x <= guide.x) return actor.y + 6;
+    const close = Math.abs(player.x - actor.x) < 56 && Math.abs(player.y - actor.y) < 56;
+    return close ? Math.min(player.y - 70, actor.y - 54) : actor.y - 54;
+  }
+
+  function draw(ctx, terrain, view, player, facing, stride, target, deliveryTo, actor = guide, guideStep = 0) {
     const box = (color, x, y, w, h) => {
       ctx.fillStyle = color;
       ctx.fillRect(Math.round(x), Math.round(y), w, h);
@@ -294,8 +407,11 @@ const MoneyverseTown = (() => {
       }
       if (you) {
         if (deliveryTo) parcel(x + 3, y - 14);
-        box('#204156', x - 15, y - 51, 30, 14);
-        label('YOU', x, y - 40, '#ffffff', 9);
+        const besideGuide = Math.abs(x - actor.x) < 28 && y >= actor.y && y - actor.y < 56;
+        const nearSign = Math.abs(x - center.x) < 66 && y >= center.y && y <= center.y + 54;
+        const tagY = besideGuide || nearSign ? y + 5 : y - 51;
+        box('#204156', x - 15, tagY, 30, 14);
+        label('YOU', x, tagY + 11, '#ffffff', 9);
       }
     }
 
@@ -320,14 +436,17 @@ const MoneyverseTown = (() => {
         box('#f3e5bf', x - w / 2, y - 29, w, 17);
         label(text, x, y - 17, '#453922', 10);
       } })),
-      { y: guide.y, paint: () => {
-        const { x, y } = guide;
-        person(x, y, '#eeb643', '#ba8057');
+      { y: actor.y, paint: () => {
+        const { x, y, facing = 'down' } = actor;
+        const side = facing === 'left' ? -1 : facing === 'right' ? 1 : 0;
+        person(x, y, '#eeb643', '#ba8057', facing, guideStep);
         box('#174a41', x - 8, y - 35, 16, 6);
-        box('#174a41', x - 9, y - 30, 20, 3);
-        box('#ffde69', x - 1, y - 34, 3, 3);
-        box(target?.id === 'guide' ? '#173b2e' : '#ffe585', x - 38, y - 54, 76, 16);
-        label(guide.name, x, y - 42, target?.id === 'guide' ? '#ffffff' : '#23352c', 10);
+        box('#174a41', x - 10 + side * 3, y - 30, 20, 3);
+        if (facing !== 'up') box('#ffde69', x - 1 + side * 4, y - 34, 3, 3);
+        if (actor.stop === 'welcome') {
+          box('#eeb643', x - 14, y - 17, 6, 4);
+          box('#ba8057', x - 15, y - 22, 4, 6);
+        }
       } },
       { y: center.y, paint: () => {
         box('#70583c', center.x - 18, center.y - 9, 5, 11);
@@ -340,6 +459,13 @@ const MoneyverseTown = (() => {
       { y: player.y, paint: () => person(player.x, player.y, '#337eb6', '#f2bf91', facing, stride, true) },
     ];
     layer.sort((a, b) => a.y - b.y).forEach(item => item.paint());
+    // Keep the name visible when the player comes alongside the guide.
+    const labelY = guideLabelY(actor, player);
+    const talking = target?.id === 'guide';
+    const nextToPlayer = labelY > actor.y && Math.abs(player.y - actor.y) < 18 && Math.abs(player.x - actor.x) < 58;
+    const labelX = nextToPlayer ? player.x + (actor.x < player.x ? -58 : 58) : actor.x;
+    box(talking ? '#173b2e' : '#ffe585', labelX - 38, labelY, 76, 16);
+    label(guide.name, labelX, labelY + 12, talking ? '#ffffff' : '#23352c', 10);
     ctx.restore();
   }
 
@@ -416,18 +542,25 @@ const MoneyverseTown = (() => {
     return terrain;
   }
 
-  function overview(canvas, position) {
+  function overview(canvas, position, actor = guide) {
     canvas.width = width;
     canvas.height = height;
     const player = positionOrSpawn(position);
-    draw(canvas.getContext('2d'), createTerrain(), { x: 0, y: 0 }, player, 'down', 0);
+    draw(canvas.getContext('2d'), createTerrain(), { x: 0, y: 0 }, player, 'down', 0, null, null, actor);
     return { ...player, district: districtAt(player) };
   }
 
-  function mount(stage, { position, deliveryTo, active, speedMultiplier, onInteract, onPosition, onEnterPool }) {
+  function mount(stage, { position, guideAt, deliveryTo, active, speedMultiplier, onInteract, onPosition, onEnterPool }) {
     const canvas = stage.querySelector('canvas');
     const arrow = stage.querySelector('.route-arrow');
+    const hello = stage.querySelector('.guide-hello');
+    const walker = createWalker(guideAt);
+    const actor = walker.actor;
     let destination;
+    let guideSite;
+    let previousGuideStatus;
+    let greeting;
+    let lastGuide = { x: actor.x, y: actor.y };
     const prompt = stage.querySelector('#town-prompt');
     const district = stage.querySelector('#town-district');
     const interactButton = stage.querySelector('[data-action="interact"]');
@@ -448,19 +581,30 @@ const MoneyverseTown = (() => {
     let lastCheckpoint = 0;
 
     function updateTarget(refreshPrompt = false) {
-      const next = nearby(player);
+      if (greeting) return;
+      const next = nearby(player, actor);
+      const status = !guideSite || guideSite === 'guide' ? '' : actor.walking ? 'Follow the Town Guide' : 'Talk to the Town Guide';
+      if (status !== previousGuideStatus || refreshPrompt) {
+        const indicator = stage.querySelector('[data-guide-status]');
+        if (indicator) indicator.textContent = status;
+        previousGuideStatus = status;
+        refreshPrompt = true;
+      }
       if (target === next && !refreshPrompt) return;
       target = next;
       interactButton.disabled = !target;
       const action = touch.matches ? 'Tap Interact' : 'Press E';
       prompt.textContent = !target ? 'Walk up to a person, door or sign.'
+        : target === actor && actor.stop ? `${action} · Town Guide at ${places[actor.stop].name}`
         : target.secret ? `Something catches your eye. ${action} to inspect.` : `${action} · ${target.name}`;
     }
 
     function savePosition() {
-      if (player.x === checkpoint.x && player.y === checkpoint.y) return;
+      if (player.x === checkpoint.x && player.y === checkpoint.y &&
+          actor.x === lastGuide.x && actor.y === lastGuide.y) return;
       checkpoint = player;
-      onPosition({ x: player.x, y: player.y });
+      lastGuide = { x: actor.x, y: actor.y };
+      onPosition({ x: player.x, y: player.y }, lastGuide);
     }
 
     function positionArrow(view) {
@@ -468,8 +612,11 @@ const MoneyverseTown = (() => {
       const { x, y, roof, id } = destination;
       const inset = 22;
       // Use the roof when it fits. On smaller screens point at the entrance instead.
-      const marker = roof !== undefined ? (roof - view.y > 46 ? roof - 24 : roof + 27) :
-        y - (id === 'town' ? 51 : id === 'payday' || id === 'coffee' ? 88 : 78);
+      let marker = y - (id === 'town' ? 51 : 88);
+      if (id === 'guide') {
+        const labelY = guideLabelY(actor, player);
+        marker = labelY > actor.y ? actor.y - 92 : labelY - 24;
+      } else if (roof !== undefined) marker = roof - view.y > 46 ? roof - 24 : roof + 27;
       let left = x - view.x;
       let top = marker - view.y;
       let angle = 90;
@@ -501,12 +648,32 @@ const MoneyverseTown = (() => {
       updateTarget();
       const currentDistrict = districtAt(player);
       if (district.textContent !== currentDistrict) district.textContent = currentDistrict;
+      const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+      let left = player.x - viewWidth / 2;
+      let top = player.y - viewHeight / 2 - Math.max(0, (viewHeight - 340) * 0.6);
+      // Frame both characters on small screens without losing sight of the player.
+      if (guideSite && viewWidth < 600) {
+        left = clamp(left, actor.x + 45 - viewWidth, actor.x - 45);
+        left = clamp(left, player.x - viewWidth + 80, player.x - 80);
+        top = clamp(top, actor.y + 22 - viewHeight, actor.y - 100);
+        top = clamp(top, player.y - viewHeight + 22, player.y - 72);
+      }
       const view = {
-        x: Math.round(Math.max(0, Math.min(width - viewWidth, player.x - viewWidth / 2))),
-        y: Math.round(Math.max(0, Math.min(height - viewHeight, player.y - viewHeight / 2 - Math.max(0, (viewHeight - 340) * 0.6)))),
+        x: Math.round(clamp(left, 0, width - viewWidth)),
+        y: Math.round(clamp(top, 0, height - viewHeight)),
       };
+      if (greeting && !actor.walking) {
+        if (hello.hidden) {
+          hello.hidden = false;
+          prompt.textContent = 'Hi! I’m your Town Guide.';
+        }
+        hello.style.left = (actor.x - view.x + 23) / viewWidth * 100 + '%';
+        hello.style.top = (actor.y - view.y - 20) / viewHeight * 100 + '%';
+      }
       positionArrow(view);
-      draw(ctx, terrain, view, player, facing, held.size ? Math.floor(now / 110) % 2 ? 2 : -2 : 0, target, deliveryTo);
+      const stride = Math.floor(now / 110) % 2 ? 2 : -2;
+      draw(ctx, terrain, view, player, facing, held.size ? stride : 0, target, deliveryTo,
+        actor, actor.walking && now ? stride : 0);
     }
 
     function resize() {
@@ -530,9 +697,28 @@ const MoneyverseTown = (() => {
       paint();
     }
 
+    function resume() {
+      const moving = greeting || ((held.size || actor.walking) && active());
+      if (moving && !frame && !document.hidden && !signal.aborted) {
+        lastTime = 0;
+        frame = requestAnimationFrame(tick);
+      }
+    }
+
     function tick(now) {
       frame = 0;
-      if (!held.size || !active()) {
+      const seconds = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0;
+      lastTime = now;
+      // During the opening only the guide moves. The simulation and player are paused.
+      if (greeting) {
+        if (actor.walking) walker.advance(seconds);
+        else greeting.elapsed += seconds;
+        paint(now);
+        if (greeting.elapsed >= 1.4) greeting.done();
+        else frame = requestAnimationFrame(tick);
+        return;
+      }
+      if (!active()) {
         pause();
         return;
       }
@@ -542,12 +728,12 @@ const MoneyverseTown = (() => {
         dx += directions[direction][0];
         dy += directions[direction][1];
       }
-      const seconds = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0;
-      lastTime = now;
+      const wasWalking = actor.walking;
+      if (wasWalking) walker.advance(seconds);
       if (dx || dy) {
         facing = dx < 0 ? 'left' : dx > 0 ? 'right' : dy < 0 ? 'up' : 'down';
         const wasInPool = inPool(player);
-        player = move(player, dx, dy, seconds * speed * speedMultiplier());
+        player = move(player, dx, dy, seconds * speed * speedMultiplier(), actor);
         if (!wasInPool && inPool(player) && onEnterPool(player)) {
           checkpoint = player;
           pause();
@@ -555,24 +741,24 @@ const MoneyverseTown = (() => {
         }
       }
       paint(now);
-      if (now - lastCheckpoint >= 500) {
+      if ((wasWalking && !actor.walking) || now - lastCheckpoint >= 500) {
         savePosition();
         lastCheckpoint = now;
       }
-      frame = requestAnimationFrame(tick);
+      if (held.size || actor.walking) frame = requestAnimationFrame(tick);
     }
 
     function press(key, direction) {
       if (!active() || held.has(key)) return;
       held.set(key, direction);
-      if (!frame) {
-        lastTime = 0;
-        frame = requestAnimationFrame(tick);
-      }
+      resume();
     }
 
     function release(key) {
-      if (held.delete(key) && !held.size) pause();
+      if (held.delete(key) && !held.size) {
+        savePosition();
+        paint();
+      }
     }
 
     function interact() {
@@ -595,7 +781,9 @@ const MoneyverseTown = (() => {
     window.addEventListener('keyup', event => release(event.key.toLowerCase()), { signal });
     window.addEventListener('blur', pause, { signal });
     window.addEventListener('pagehide', pause, { signal });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal });
+    window.addEventListener('focus', resume, { signal });
+    window.addEventListener('pageshow', resume, { signal });
+    document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume(), { signal });
 
     for (const button of stage.querySelectorAll('[data-move]')) {
       button.addEventListener('pointerdown', event => {
@@ -615,11 +803,32 @@ const MoneyverseTown = (() => {
     resize();
     return {
       pause,
+      resume,
       interact,
-      setDestination(site) {
-        destination = places[site];
+      guide: actor,
+      greet(done) {
+        greeting = { done, elapsed: 0 };
+        guideSite = 'welcome';
+        destination = null;
+        arrow.hidden = true;
+        interactButton.disabled = true;
+        prompt.textContent = 'Your Town Guide is coming to say hello.';
+        facing = 'right';
+        walker.setRoute('welcome');
+        canvas.scrollIntoView({ block: 'nearest' });
+        paint();
+        resume();
+      },
+      setDestination({ site, walkTo }) {
+        greeting = null;
+        hello.hidden = true;
+        guideSite = walkTo;
+        walker.setRoute(guideSite);
+        destination = guideSite ? actor : places[site];
         arrow.hidden = !destination;
-        if (destination) paint();
+        updateTarget(true);
+        paint();
+        resume();
       },
       setDeliveryDestination(site) {
         if (site === deliveryTo) return;
@@ -636,5 +845,5 @@ const MoneyverseTown = (() => {
     };
   }
 
-  return { spawn, width, height, places, overview, secretCount: secrets.length + 1, testLocations, positionOrSpawn, move, nearby, mount };
+  return { spawn, width, height, places, createWalker, overview, secretCount: secrets.length + 1, testLocations, positionOrSpawn, move, nearby, mount };
 })();

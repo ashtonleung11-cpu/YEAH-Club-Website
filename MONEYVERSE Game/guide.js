@@ -16,7 +16,8 @@ function MoneyverseGuide(game, town, money, signedMoney) {
   // Visits are local to a month. Transactions and balances always come from the engine.
   function progress(state) {
     const saved = state.guide;
-    const fresh = { month: state.month, enabled: saved?.enabled === true, visited: [], skipped: [], pin: null };
+    // New runs and saves from before the tour have no guide preference.
+    const fresh = { month: state.month, enabled: saved?.enabled !== false, visited: [], skipped: [], pin: null };
     if (saved?.month !== state.month) return fresh;
     return {
       ...fresh,
@@ -92,6 +93,10 @@ function MoneyverseGuide(game, town, money, signedMoney) {
     if (!actions && !close.done) next = close;
     if (carrying) next = dropoff;
     const site = pin || (carrying || enabled ? next?.site : null);
+    // A map request is a one-stop walk even if the automatic tour is off.
+    // A delivery on its own still gets an arrow when the player opts out.
+    const walkTo = pin || (enabled ? site : null);
+    const canAdvance = enabled && Boolean(next) && next.site === site && !['dropoff', 'town'].includes(next.id);
     let hint = '';
     if (pin) hint = locations[pin];
     else if (carrying) hint = `Deliver ${job.cargo.toLowerCase()} for ${money(job.payment)}`;
@@ -103,7 +108,7 @@ function MoneyverseGuide(game, town, money, signedMoney) {
       if (next.id === 'pickup') hint = 'Pick up an order here or at the other market';
       if (next.id === 'town') hint = 'Check your bills and end the month when ready';
     }
-    return { title, steps, next, site, hint, pin, enabled, completed: steps.filter(step => step.done).length };
+    return { title, steps, next, site, walkTo, canAdvance, hint, pin, enabled, completed: steps.filter(step => step.done).length };
   }
 
   function advisor(state, { live = false } = {}) {

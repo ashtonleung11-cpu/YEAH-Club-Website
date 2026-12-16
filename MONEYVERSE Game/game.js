@@ -114,12 +114,12 @@
   }
 
   function routeBar() {
-    const { site, hint, pin, next, enabled } = guide.plan(state);
-    const skip = enabled && !pin && next && !['dropoff', 'town'].includes(next.id);
+    const { site, hint, pin, walkTo, canAdvance } = guide.plan(state);
+    const walkingTour = walkTo && walkTo !== 'guide';
     return `<div id="route-bar" ${site ? '' : 'hidden'}>
-      ${site ? `<div role="status"><strong>${guide.name(site)}</strong><span>${hint}</span></div>
+      ${site ? `<div role="status"><strong>${guide.name(site)}</strong>${walkingTour ? '<span data-guide-status></span>' : `<span>${hint}</span>`}</div>
         ${pin ? '<button class="text-button" data-action="unpin">Clear route</button>' :
-          skip ? '<button class="text-button" data-action="skip-step">Skip step</button>' : ''}` : ''}
+          canAdvance ? '<button class="text-button" data-action="skip-step">Next stop →</button>' : ''}` : ''}
     </div>`;
   }
 
@@ -150,36 +150,83 @@
     }
   }
 
+  function meetGuide() {
+    if (!freezeRound(true)) return;
+    // Use the same modal throughout so the game stays paused until the player chooses.
+    modalKind = dialog.dataset.kind = 'arrival';
+    dialogContent.innerHTML = `<span class="visually-hidden" id="dialog-title">Your Town Guide is coming to say hello.</span>
+      <button type="button" class="button subtle" data-action="skip-tutorial">Skip tutorial</button>`;
+    app.querySelector('#route-bar').innerHTML = '<strong>Meet your Town Guide</strong>';
+    dialog.showModal();
+    town.greet(() => {
+      if (!dialog.open) return;
+      refreshHud();
+      showWelcome();
+    });
+  }
+
   function showWelcome() {
     const controls = matchMedia('(pointer: coarse)').matches
       ? 'Hold a direction button to walk. Tap Interact near a person or door.'
       : 'Move with WASD or the arrow keys. Press E near a person or door.';
     openDialog({
-      title: 'Meet your Town Guide', kind: 'welcome', label: 'Start tutorial',
+      title: 'Hi! I’m your Town Guide', kind: 'welcome', label: 'Start tutorial',
       body: `<div class="guide-intro">${portrait}<p>Grow your starting <strong>$5,000</strong> over 12 months. Your score is the change in your net worth.</p></div>
         ${guideLine('welcome')}
         <div class="guide-welcome">
-          <h3>Follow the yellow arrow</h3><p>${controls}</p>
-          <h3>Try the Bank first</h3><p>Walking and talking are free. You have five financial actions each month. Conversations and menus pause the timer.</p>
+          <h3>Follow me to the Bank</h3><p>${controls} Look for the yellow arrow above me. Talk to me at each stop or choose <strong>Next stop</strong> to keep walking.</p>
+          <h3>Take your time</h3><p>Walking and talking are free. You have five financial actions each month. Conversations and menus pause the timer.</p>
           <p>All steps are optional. Open <strong>Guide</strong> anytime to change the hints or replay the tutorial.</p>
         </div>`,
       secondary: '<button type="button" class="button subtle" data-action="skip-tutorial">Skip tutorial</button>',
-      confirm: () => updateGuide({ enabled: true }),
+    });
+  }
+
+  function introduceStop(site) {
+    const { next, hint, canAdvance, pin, enabled } = guide.plan(state);
+    const job = Moneyverse.monthlyDelivery(state);
+    const dropoff = job && !job.delivered && job.to === site;
+    const pickup = !job && localMarkets[site] && next?.id === 'pickup';
+    const topic = dropoff ? 'dropoff' : pickup ? 'pickup' : site;
+    const npc = conversations[site];
+    const task = dropoff ? `Deliver ${job.cargo.toLowerCase()}` :
+      pickup ? 'Pick up an order' : guide.locations[site];
+    const line = guideLine(topic);
+    const detail = line ? '' : npc?.tip ?? (site === 'payday'
+      ? 'Check the cost of an advance here. Any unpaid balance comes out of your paycheck at month end.'
+      : `A coffee doubles your walking speed for up to ${coffee.seconds} seconds.`);
+    const note = dropoff ? `Collect ${money(job.payment)} before month end. Drop-off is free.` :
+      pickup ? 'Check the payment and packing costs before you confirm.' :
+      next?.site === site && hint !== task ? hint : '';
+    const onward = canAdvance
+      ? '<button type="button" class="button subtle" data-action="skip-step">Next stop →</button>'
+      : pin && enabled && next?.site !== site
+        ? '<button type="button" class="button subtle" data-action="unpin">Resume tour</button>' : '';
+    openDialog({
+      title: 'Town Guide', kind: 'introduction',
+      body: `<div class="guide-intro">${portrait}<div><h3>${guide.name(site)}</h3><p>${task}</p></div></div>
+        ${line || `<blockquote>“${quoteText(detail)}”</blockquote>`}
+        ${note ? `<p>${note}</p>` : ''}`,
+      label: dropoff ? 'Meet the customer' : npc?.service ?? `Visit ${guide.name(site)}`,
+      secondary: `<button type="button" class="text-button" id="dialog-cancel">Back to town</button>${onward}`,
+      confirm: () => showService(site, true),
     });
   }
 
   function showGuide() {
     if (!freezeRound(true)) return;
-    const { enabled, next, hint, site } = guide.plan(state);
-    const line = state.month === 1 && next && enabled && site === next.site ? guideLine(next.id) : '';
+    const { enabled, hint, site, walkTo } = guide.plan(state);
+    const onTour = walkTo && walkTo !== 'guide';
     openDialog({
       title: 'Town Guide', kind: 'guide', label: 'Back to town',
       body: `<div class="guide-intro">${portrait}<div><h3>${site ? guide.name(site) : 'Explore at your own pace'}</h3>
-        <p>${hint || 'Use the map to mark a destination, or turn on the arrows for this month’s missions.'}</p></div></div>
-        ${line}
+        <p>${hint || 'Choose Walk with guide to visit this month’s stops together, or mark a destination on the map.'}</p></div></div>
+        ${onTour ? `<p class="guide-directions">${town.guide.walking
+          ? 'Follow the yellow arrow. Your guide will wait for you at the next stop.'
+          : 'Walk up to the guide under the arrow. Press E or tap Interact for an introduction.'}</p>` : ''}
         <section class="advisor"><h3>Tips for your game</h3>${guide.advisor(state).map(tip => `<p>${tip}</p>`).join('')}</section>
         <div class="guide-options">
-          <button class="button subtle" data-action="toggle-guide">${enabled ? 'Turn off hints' : 'Turn on hints'}</button>
+          <button class="button subtle" data-action="toggle-guide">${enabled ? 'Turn off hints' : 'Walk with guide'}</button>
           <button class="button subtle" data-action="replay-tutorial">Replay tutorial</button>
           <button class="button subtle" data-action="glossary">Money terms</button>
           <button class="button subtle" data-action="map">Town map</button>
@@ -215,11 +262,11 @@
     const point = ({ x, y }) => `left:${x / width * 100}%;top:${y / height * 100}%`;
     openDialog({
       title: 'Town map', kind: 'map', label: 'Back to town',
-      body: `<div class="map-caption"><strong id="map-position"></strong><span>Choose a stop to follow the arrow</span></div>
+      body: `<div class="map-caption"><strong id="map-position"></strong><span>Choose where the guide walks next</span></div>
         <div class="map-preview">
           <canvas aria-hidden="true"></canvas>
           ${entries.map(([id], i) => {
-            const place = places[id];
+            const place = id === 'guide' ? town.guide : places[id];
             const marker = { x: place.x, y: place.roof !== undefined ? place.roof + 46 : place.y };
             if (id === 'town') marker.y -= 56;
             return `<button class="map-pin${id === site ? ' selected' : ''}" data-action="route" data-id="${id}" style="${point(marker)}" aria-label="Mark ${place.name}">${i + 1}</button>`;
@@ -232,7 +279,7 @@
           </button>`).join('')}</div>`,
       secondary: pin ? '<button class="button subtle" data-action="unpin">Clear route</button>' : '',
     });
-    const player = MoneyverseTown.overview(dialog.querySelector('canvas'), position);
+    const player = MoneyverseTown.overview(dialog.querySelector('canvas'), position, town.guide);
     dialog.querySelector('#map-position').textContent = `You’re in ${player.district}`;
   }
 
@@ -260,10 +307,9 @@
     const [title, instruction] = guide.lessons[id];
     const text = id === 'bank' && state.cash < 50000
       ? 'Try a smaller deposit. Leave some cash available for unexpected bills.' : instruction;
-    const line = !menu || !conversations[site] ? guideLine(id) : '';
     const example = menu && id === 'bank' && state.cash >= 50000
       ? '<button type="button" class="text-button" data-action="try-deposit">Fill in $500 →</button>' : '';
-    return `<div class="service-lesson"><strong>${title}</strong>${line}<p>${text}</p>${example}</div>`;
+    return `<div class="service-lesson"><strong>${title}</strong><p>${text}</p>${example}</div>`;
   }
 
   function reportTips(report, current) {
@@ -784,6 +830,7 @@
           ${routeBar()}
           <div class="town-viewport">
             <canvas width="800" height="460" tabindex="0" aria-label="Top-down town with Downtown, Market Row, Library Walk, Pond Park, and Market Square east of Market Hall" aria-describedby="town-keys town-district town-prompt">Your browser needs canvas support to display the town.</canvas>
+            <div hidden class="guide-hello">Hi!</div>
             <div hidden class="route-arrow" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M3 11H15V3L30 16L15 29V21H3Z" fill="#ffde54" stroke="#46340d" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
           </div>
           <div class="town-controls">
@@ -900,7 +947,9 @@
     if (syncRound()) return;
     if (target.id === 'guide') {
       visitSite('guide', true);
-      showGuide();
+      const { walkTo } = guide.plan(state);
+      if (walkTo && target.stop === walkTo) introduceStop(walkTo);
+      else showGuide();
       return;
     }
     if (!target.secret) {
@@ -927,14 +976,15 @@
     if (stage) {
       town = MoneyverseTown.mount(stage, {
         position: state.player,
+        guideAt: state.guidePosition,
         deliveryTo: deliveryDestination(),
         active: () => roundActive() && !isPaused() && Date.now() < state.clock.deadline && !service.open && !dialog.open && !incidentDialog.open,
         speedMultiplier: () => Moneyverse.coffeeTimeLeft(state) > 0 ? coffee.speed : 1,
         onInteract: visit,
-        onPosition: player => commit({ ...state, player }),
+        onPosition: (player, guidePosition) => commit({ ...state, player, guidePosition }),
         onEnterPool: handlePoolEntry,
       });
-      town.setDestination(guide.plan(state).site);
+      town.setDestination(guide.plan(state));
       refreshCoffee();
       if (state.phase === 'playing') town.focus();
     } else if (focus) app.querySelector('h1').focus();
@@ -950,7 +1000,7 @@
     app.querySelector('#notice').textContent = notice;
     app.querySelector('#route-bar').outerHTML = routeBar();
     town?.setDeliveryDestination(deliveryDestination());
-    town?.setDestination(guide.plan(state).site);
+    town?.setDestination(guide.plan(state));
   }
 
   function refreshMarketHud() {
@@ -1235,12 +1285,14 @@
   function resumePlay() {
     if (isPaused()) commit(Moneyverse.resumeGame(state));
     if (pauseDialog.open) pauseDialog.close();
+    town?.resume();
     town?.focus();
   }
 
   function resumeAfterInteraction() {
     if (roundActive() && state.clock.interactionPause && !service.open && !dialog.open && !incidentDialog.open && !pauseDialog.open) {
       commit(Moneyverse.resumeGame(state));
+      town?.resume();
     }
   }
 
@@ -1336,7 +1388,7 @@
     });
     dialog.showModal();
     dialog.scrollTop = 0;
-    if (['report', 'guide', 'map', 'lesson'].includes(kind)) {
+    if (['report', 'guide', 'map', 'lesson', 'introduction', 'welcome'].includes(kind)) {
       const titleElement = dialogContent.querySelector('#dialog-title');
       titleElement.tabIndex = -1;
       titleElement.focus({ preventScroll: true });
@@ -1495,7 +1547,7 @@
     const advances = new Intl.ListFormat('en-US', { type: 'disjunction' }).format(payday.amounts.map(money));
     openDialog({
       title: 'How to play',
-      body: `<p>Open <strong>Guide</strong> for monthly missions, tips and the tutorial. Use <strong>Map</strong> or press M to mark a destination. The yellow arrow points the way.</p><ol class="instructions">
+      body: `<p>Open <strong>Guide</strong> for monthly missions, tips and the tutorial. Use <strong>Map</strong> or press M to send the guide to a place. Follow the yellow arrow and interact at each stop. Choose <strong>Next stop</strong> to move on without making a purchase.</p><ol class="instructions">
         <li><strong>${touch ? 'Hold a direction button to move.' : 'Explore with WASD or the arrow keys.'}</strong> Walk up to a person, entrance, or the Town Center sign and ${touch ? 'tap Interact' : 'press E'} when prompted. ${touch ? 'Tap Pause to pause while exploring.' : 'Press Esc to close a menu or pause while exploring.'}</li>
         <li><strong>Start with ${money(rules.startCash)} in cash.</strong> Visit the Business District to manage a business, the Bank to save or open a CD, and the Stock Exchange to trade.</li>
         <li><strong>Explore beyond Downtown.</strong> Follow the main road east from the Newsroom to Market Hall. Choose produce for your stand or check delivery jobs there. Continue east to the Farmers Market and Makers Market. The library and Pond Park are south of the main road.</li>
@@ -1560,7 +1612,6 @@
 
   async function startGame() {
     if (startingRun) return;
-    const firstVisit = !state && !testMode;
     startingRun = true;
     notice = '';
     freezeRound(false);
@@ -1580,7 +1631,7 @@
     screen = 'game';
     startingRun = false;
     render({ focus: true });
-    if (firstVisit) showWelcome();
+    meetGuide();
   }
 
   function restart() {
@@ -1639,11 +1690,14 @@
         openDeveloperTools();
         break;
       case 'skip-tutorial':
+        updateGuide({ enabled: false });
         dialog.close();
         break;
       case 'skip-step': {
-        const { next } = guide.plan(state);
-        if (next) updateGuide({ skipped: [...guide.progress(state).skipped, next.id] });
+        const { next, canAdvance } = guide.plan(state);
+        if (!canAdvance) break;
+        updateGuide({ pin: null, skipped: [...guide.progress(state).skipped, next.id] });
+        if (dialog.open) dialog.close();
         town.focus();
         break;
       }
@@ -1738,7 +1792,10 @@
     resumeAfterInteraction();
     if (!dialog.open && !incidentDialog.open) town?.focus();
   });
-  dialog.addEventListener('close', resumeAfterInteraction);
+  dialog.addEventListener('close', () => {
+    if (modalKind === 'arrival' && !dialog.open) refreshHud();
+    resumeAfterInteraction();
+  });
   dialog.addEventListener('submit', submitDeveloperTools);
   dialog.addEventListener('change', event => {
     if (event.target.id !== 'test-scenario') return;
