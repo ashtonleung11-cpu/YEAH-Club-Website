@@ -11,7 +11,7 @@ export default function GameProjectPage() {
       <div className="about-art"><TownIllustration showLabels={false} /><span className="art-caption">A SMALL WORLD FOR BIG IDEAS</span></div>
       <div>
         <h2>Try out a year of money decisions</h2>
-        <p>MONEYVERSE began as a 2D game for a Nueva School Creative Project. It gives middle school students a town where they can start a business, save, invest, and see what a surprise bill does to their plans. You can replay the year with a different strategy and compare what happens.</p>
+        <p>MONEYVERSE is a 2D game that gives middle school students a town where they can start a business, save, invest, and see what a surprise bill does to their plans. You can replay the year with a different strategy and compare what happens.</p>
         <TextLink to="/how-to-play">Read the game guide</TextLink>
       </div>
     </section>
@@ -39,7 +39,7 @@ export default function GameProjectPage() {
       <div><h2>Credits and acknowledgments</h2></div>
       <div className="credits-placeholder">
         <PenLine size={23} aria-hidden="true" />
-        <p>MONEYVERSE is a student project shared through the Youth Economics Advancement Hub at Miller Middle School. Thanks to everyone who tries the game and shares what they learned. AI assistance was used to draft portions of the website copy.</p>
+        <p>MONEYVERSE is a student project shared through the Youth Economics Advancement Hub at Miller Middle School. Thanks to everyone who tries the game and shares what they learned.</p>
       </div>
     </section>
     <div className="asset-credit">

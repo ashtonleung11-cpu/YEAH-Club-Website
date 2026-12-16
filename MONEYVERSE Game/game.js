@@ -1867,7 +1867,7 @@
   document.querySelector('#how-to').addEventListener('click', showInstructions);
   document.querySelector('#about').addEventListener('click', () => openDialog({
     title: 'About MONEYVERSE',
-    body: '<p>MONEYVERSE is a financial RPG for middle school students. It began as a Nueva School Creative Project idea and is designed as an activity for an economics club.</p><p>Use the same starting budget each run to explore how business income, investment risk, and economic events shape your choices. All transactions take place in the game.</p>',
+    body: '<p>MONEYVERSE is a financial RPG for middle school students. It is designed as an activity for an economics club.</p><p>Use the same starting budget each run to explore how business income, investment risk, and economic events shape your choices. All transactions take place in the game.</p>',
   }));
 
   render();
