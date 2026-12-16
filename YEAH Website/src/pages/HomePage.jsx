@@ -1,6 +1,8 @@
 import { ArrowRight, ArrowUpRight, BookOpen, Globe2, Lightbulb, MessagesSquare, Users } from 'lucide-react';
 import { Link } from 'react-router';
 import ClubIllustration from '../components/ClubIllustration';
+import { LaunchGameLink } from '../components/GameContainer';
+import TownIllustration from '../components/TownIllustration';
 import { Eyebrow } from '../components/ui';
 import { club } from '../content/club';
 
@@ -26,6 +28,14 @@ export default function HomePage() {
     </section>
 
     <div className="container"><div className="world-facts club-facts"><div><Users size={21} /><p><strong>Student-run</strong><span>Students lead presentations and discussions.</span></p></div><div><Globe2 size={21} /><p><strong>Real-world thinking</strong><span>Connect what we learn to the news and everyday decisions.</span></p></div><div><Lightbulb size={21} /><p><strong>Open to everyone</strong><span>Come with a question or listen to the discussion.</span></p></div><Link to="/about" className="explore-link">Get to know YEAH<ArrowRight size={17} /></Link></div></div>
+
+    <section id="moneyverse" className="container final-cta home-moneyverse" aria-labelledby="moneyverse-heading" tabIndex={-1}>
+      <div className="home-moneyverse-copy">
+        <h2 id="moneyverse-heading">Want to learn how to build your own wealth?</h2>
+        <LaunchGameLink>Try MONEYVERSE!</LaunchGameLink>
+      </div>
+      <div className="home-moneyverse-art" aria-hidden="true"><TownIllustration showLabels={false} /></div>
+    </section>
 
     <section className="section container home-page-directory">
       <div className="section-heading"><h2>Explore YEAH</h2></div>

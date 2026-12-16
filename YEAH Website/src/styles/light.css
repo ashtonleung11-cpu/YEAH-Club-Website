@@ -282,6 +282,11 @@ section[tabindex="-1"]:focus { outline: none; }
 .page-preview-action { display: inline-flex; align-items: center; gap: 14px; margin-top: auto; font-size: 13px; font-weight: 600; color: #2e6342; }
 .blue .page-preview-action { color: #3658a0; }
 .gold .page-preview-action { color: #835a23; }
+.home-moneyverse { margin-block: 24px 0; padding: 0 clamp(30px, 6vw, 80px); }
+.home-moneyverse-copy { padding-block: 32px; }
+.home-moneyverse h2 { max-width: 22ch; font-size: clamp(27px, 3vw, 40px); text-wrap: balance; }
+.home-moneyverse .button { margin-top: 22px; }
+.home-moneyverse-art { width: 34%; max-width: 345px; flex-shrink: 0; }
 .home-page-directory { padding-bottom: 75px; }
 .open-welcome-panel { display: flex; align-items: flex-start; gap: 28px; border: 1px solid #c7d8b5; border-radius: 18px; background: #edf5df; padding: 40px; margin-bottom: 65px; }
 .open-welcome-panel > svg { color: var(--mint); margin-top: 4px; }
@@ -340,6 +345,9 @@ section[tabindex="-1"]:focus { outline: none; }
   .activity-question { padding: 27px; }
 }
 @media (max-width: 600px) {
+  .home-moneyverse { flex-direction: column-reverse; align-items: center; gap: 4px; text-align: center; padding: 12px 20px 28px; }
+  .home-moneyverse-copy { padding-block: 0; }
+  .home-moneyverse-art { width: min(70%, 210px); }
   .home-page-directory { padding-bottom: 50px; }
   .page-preview-card { min-height: 0; padding: 27px; }
   .page-preview-card h2 { font-size: 25px; }

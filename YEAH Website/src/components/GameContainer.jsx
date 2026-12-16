@@ -3,6 +3,13 @@ import TownIllustration from './TownIllustration';
 
 const gameUrl = import.meta.env.BASE_URL + 'moneyverse/index.html';
 
+export function LaunchGameLink({ children = 'Play MONEYVERSE' }) {
+  return <a href={gameUrl} className="button" target="_blank" rel="noopener">
+    {children}<ArrowUpRight size={19} aria-hidden="true" />
+    <span className="sr-only"> (opens in a new tab)</span>
+  </a>;
+}
+
 export default function GameContainer() {
   return <section className="game-container" aria-label="Play MONEYVERSE">
     <div className="game-stage">
@@ -11,10 +18,7 @@ export default function GameContainer() {
         <span className="placeholder-icon"><Gamepad2 size={28} aria-hidden="true" /></span>
         <h2>Manage a year in MONEYVERSE</h2>
         <p>Explore the town and see how your money choices play out.</p>
-        <a href={gameUrl} className="button" target="_blank" rel="noopener">
-          Play MONEYVERSE<ArrowUpRight size={19} aria-hidden="true" />
-          <span className="sr-only"> (opens in a new tab)</span>
-        </a>
+        <LaunchGameLink />
       </div>
     </div>
     <div className="game-toolbar"><span><Monitor size={15} aria-hidden="true" /> Keyboard and touch controls</span></div>
