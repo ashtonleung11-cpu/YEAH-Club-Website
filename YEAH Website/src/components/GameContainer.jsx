@@ -10,6 +10,16 @@ export function LaunchGameLink({ children = 'Play MONEYVERSE' }) {
   </a>;
 }
 
+export function MoneyverseBanner({ className = '' }) {
+  return <section id="moneyverse" className={`${className} final-cta home-moneyverse`.trim()} aria-labelledby="moneyverse-heading" tabIndex={-1}>
+    <div className="home-moneyverse-copy">
+      <h2 id="moneyverse-heading">Want to learn how to build your own wealth?</h2>
+      <LaunchGameLink>Try MONEYVERSE!</LaunchGameLink>
+    </div>
+    <div className="home-moneyverse-art" aria-hidden="true"><TownIllustration showLabels={false} /></div>
+  </section>;
+}
+
 export default function GameContainer() {
   return <section className="game-container" aria-label="Play MONEYVERSE">
     <div className="game-stage">
